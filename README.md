@@ -67,3 +67,10 @@ See [sequence classes and monitor coverage](spec/stimulus.md). Runtime qualifica
 ## Sequenced operations
 
 See [multi-step UVM operations](spec/services.md) for command fields and an example.
+
+
+## Parameterized UVM integration
+
+N selects the pad count. Each packet uses low-to-high 32-bit slices. Use data for values and mask for output enables. Clear unused high bits in the last slice. Delay and drive duration remain measured in reference cycles.
+
+See [interface types and example](spec/typed_uvm.md).

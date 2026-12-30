@@ -64,3 +64,10 @@ Runtime qualification remains deferred.
 The qualified input event opens a ticket. Specify the drive value, enable mask and hold count. The policy is serialized with the next trigger.
 
 See [response policy and reset behavior](spec/responder.md).
+
+
+## Parameterized UVM integration
+
+N selects the pad count. Each packet uses low-to-high 32-bit slices. Use data for values and mask for output enables. Clear unused high bits in the last slice. Delay and drive duration remain measured in reference cycles.
+
+See [interface types and example](spec/typed_uvm.md).
