@@ -58,5 +58,7 @@
     "gpio_wait_edges_seq",
     "gpio_chain_seq"
   ],
-  "monitor_extension": "Per-pin stability filtering"
+  "monitor_extension": "Per-pin stability filtering",
+  "responder_api": "reply_to",
+  "responder_policy": "Triggered drive policy"
 }

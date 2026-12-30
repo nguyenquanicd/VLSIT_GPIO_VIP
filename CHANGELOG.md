@@ -57,3 +57,10 @@ See [multi-step UVM operations](spec/services.md) for command fields and an exam
 Set monitor_stable_ticks above one to require consecutive equal input samples per pin before publishing a change. A value of one preserves raw timing. Unknown input states are reported immediately and restart qualification. Output drive and enable changes remain visible. The raw samples port is unchanged.
 
 Runtime qualification remains deferred.
+
+
+## Triggered drive policy
+
+The qualified input event opens a ticket. Specify the drive value, enable mask and hold count. The policy is serialized with the next trigger.
+
+See [response policy and reset behavior](spec/responder.md).

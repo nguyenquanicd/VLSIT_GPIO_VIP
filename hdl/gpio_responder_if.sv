@@ -2,6 +2,9 @@
 package gpio_responder_pkg;
   timeunit 1ns; timeprecision 1ps;
   class packet;
+    longint unsigned ticket;
+    int unsigned epoch;
+    bit needs_reply;
     bit [63:0] address;
     bit [31:0] id,meta,code;
     bit write;
@@ -29,7 +32,11 @@ interface gpio_responder_if #(parameter int N=32) (
   mailbox #(packet) replies=new();
   bit blocking_reply=0;
   bit running=0;
+  bit flush_on_reset=0;
   int unsigned reset_epoch=0;
+  bit ticket_mode=0;
+  event answer_available;
+  packet issued[longint unsigned],answers[longint unsigned];
   task automatic next_reply(output packet p);
     if(blocking_reply) replies.get(p);
     else if(!replies.try_get(p)) p=new();
@@ -69,7 +76,7 @@ interface gpio_responder_if #(parameter int N=32) (
     for(int k=0;k<N;k+=32) begin
       q.data.push_back(sample>>k); q.side.push_back(edges>>k);
     end
-    requests.put(q); next_reply(r);
+    request_reply(q,r);
     repeat(r.delay_cycles) @(posedge clk);
     @(negedge clk); value=0; oe=0;
     for(int k=0;k<N;k+=32) begin
@@ -93,6 +100,49 @@ interface gpio_responder_if #(parameter int N=32) (
       disable fork;
       idle();
       reset_epoch++;
+      issued.delete(); answers.delete();
+      if(flush_on_reset) discard_queued();
     end
+  endtask
+
+  longint unsigned last_ticket=0;
+  task automatic notify_request(input packet q,input bit reactive=0);
+    packet snapshot;
+    last_ticket++;
+    q.ticket=last_ticket; q.epoch=reset_epoch;
+    q.needs_reply=reactive;
+    snapshot=new q;
+    if(reactive) issued[q.ticket]=snapshot;
+    requests.put(snapshot);
+  endtask
+  function automatic void discard_queued();
+    packet old;
+    while(requests.try_get(old)) begin end
+    while(replies.try_get(old)) begin end
+
+  endfunction
+
+  // Accept only the actual published handle from this interface and epoch.
+  function automatic bit reply_to(input packet request,response);
+    packet snapshot;
+    longint unsigned key;
+    if(request==null || response==null || rst_n!==1 || !ticket_mode) return 0;
+    key=request.ticket;
+    if(!request.needs_reply || request.epoch!=reset_epoch || !issued.exists(key) ||
+       issued[key]!=request || answers.exists(key)) return 0;
+    snapshot=new response;
+    answers[key]=snapshot;
+    issued.delete(key);
+    ->answer_available;
+
+    return 1;
+  endfunction
+
+  task automatic request_reply(input packet q,output packet r);
+    notify_request(q,ticket_mode);
+    if(!ticket_mode) begin next_reply(r); return; end
+    while(!answers.exists(q.ticket)) @answer_available;
+    r=answers[q.ticket];
+    answers.delete(q.ticket);
   endtask
 endinterface
