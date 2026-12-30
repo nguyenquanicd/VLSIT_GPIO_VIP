@@ -7,6 +7,20 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
   real vdd=3.3,cap_pf=15.0,ra=35.0,rb=35.0,rpull=47000.0;
   real low_ratio=0.3,high_ratio=0.7;
   logic [N-1:0] sampled,contention;
+  real leakage_a[N],injection_a[N],clamp_a[N];
+  real knee_v=0.6,clamp_ohm=0;
+  function automatic bit load_pad(string filename);
+    int fd,n;
+    real supply,cap,a,b,p,lo,hi,k,r;
+    fd=$fopen(filename,"r"); if(!fd) return 0;
+    n=$fscanf(fd,"%f %f %f %f %f %f %f %f %f",supply,cap,a,b,p,lo,hi,k,r);
+    $fclose(fd);
+    if(n!=9 || supply<=0 || cap<=0 || a<=0 || b<=0 || p<=0 ||
+       lo<0 || hi<=lo || hi>1 || k<0 || r<0) return 0;
+    vdd=supply; cap_pf=cap; ra=a; rb=b; rpull=p;
+    low_ratio=lo; high_ratio=hi; knee_v=k; clamp_ohm=r;
+    return 1;
+  endfunction
   realtime previous=0;
   always @(posedge ref_clk) begin
     real ga,gb,gu,gd,total,steady,dt;
@@ -17,9 +31,20 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
       gu=pull_high[i]?1.0/rpull:0.0; gd=pull_low[i]?1.0/rpull:0.0;
       total=ga+gb+gu+gd;
       contention[i]=enable_a[i] && enable_b[i] && drive_a[i]!=drive_b[i];
-      if(total>0) begin
-        steady=vdd*(ga*drive_a[i]+gb*drive_b[i]+gu)/total;
-        voltage[i]=steady+(voltage[i]-steady)*$exp(-1000.0*dt*total/cap_pf);
+      begin
+        real current,limit_v;
+        current=injection_a[i]-leakage_a[i];
+        clamp_a[i]=0;
+        if(clamp_ohm>0 && (voltage[i]>vdd+knee_v || voltage[i]<-knee_v)) begin
+          limit_v=voltage[i]<0?-knee_v:vdd+knee_v;
+          clamp_a[i]=(voltage[i]-limit_v)/clamp_ohm;
+          total+=1.0/clamp_ohm;
+          current+=limit_v/clamp_ohm;
+        end
+        if(total>0) begin
+          steady=(current+vdd*(ga*drive_a[i]+gb*drive_b[i]+gu))/total;
+          voltage[i]=steady+(voltage[i]-steady)*$exp(-1000.0*dt*total/cap_pf);
+        end else voltage[i]+=1000.0*dt*current/cap_pf;
       end
       current_a[i]=(vdd*drive_a[i]-voltage[i])*ga;
       current_b[i]=(vdd*drive_b[i]-voltage[i])*gb;

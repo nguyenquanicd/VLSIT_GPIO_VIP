@@ -6,7 +6,7 @@ gpio_analog_if accepts two drivers and weak pulls per pad. Configure vdd, ra, rb
 
 ## Integration limits
 
-Use positive resistances and a sufficiently fast update clock. No ESD, leakage or silicon calibration is assumed.
+Use an update period shorter than the smallest pad time constant. Supply characterized values. No physical ESD rating is inferred.
 
 Use the updated sim/gpio_vip.f from the repository root with UVM compiled first. Additional standalone interfaces and modules require explicit instantiation. The default UVM agent does not automatically enable them. Run standalone tasks only while their pins have no other active driver. Provide external reset and timeout handling.
 
@@ -20,3 +20,8 @@ Use the updated sim/gpio_vip.f from the repository root with UVM compiled first.
 ## Reference and evidence
 
 Design reference — Project GPIO electrical abstraction. Development source only. Simulation, conformance, coverage, mutation and independent RTL qualification are NOT_RUN. Never substitute these stimulus utilities for a separately sourced RTL DUT.
+
+
+## Pad calibration, current injection, leakage and clamp response
+
+See the [profile API and configuration](profiles.md). Runtime qualification is deferred.

@@ -15,3 +15,8 @@ Resolved bidirectional pads with weak pulls, open drain and timed input-triggere
 ## Unreleased extended profile
 
 Dual-driver real-number pad voltage and contention model. See [integration notes](spec/extensions.md).
+
+
+## Pad calibration, current injection, leakage and clamp response
+
+See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.

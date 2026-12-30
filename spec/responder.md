@@ -22,7 +22,7 @@ Program trigger_mask and trigger_value. Reply mask selects pins, count selects h
 
 ## Limits
 
-Use positive resistances and a sufficiently fast update clock. No ESD, leakage or silicon calibration is assumed. See [extension API](extensions.md) for details. No qualification results.
+Use an update period shorter than the smallest pad time constant. Supply characterized values. No physical ESD rating is inferred. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -34,3 +34,8 @@ Use standalone interface tasks only with the corresponding driver quiescent, res
 ## Extended profile
 
 [Dual-driver real-number pad voltage and contention model](extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.
+
+
+## Pad calibration, current injection, leakage and clamp response
+
+See the [profile API and configuration](profiles.md). Runtime qualification is deferred.
