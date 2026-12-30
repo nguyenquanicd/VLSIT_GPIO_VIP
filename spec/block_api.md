@@ -24,4 +24,9 @@ The initial single-role scope is extended below. This is an unqualified source e
 
 Digital resolved pulls, contention and event-driven pad replies. Wire both ends to a resolved net. Select pulls and trigger masks before serving.
 
-Digital strengths only. No analog voltage or timing model. See [responder usage](responder.md).
+Use positive resistances and a sufficiently fast update clock. No ESD, leakage or silicon calibration is assumed. See [responder usage](responder.md).
+
+
+## Extended profile
+
+[Dual-driver real-number pad voltage and contention model](extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.

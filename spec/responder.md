@@ -22,11 +22,15 @@ Program trigger_mask and trigger_value. Reply mask selects pins, count selects h
 
 ## Limits
 
-Digital strength resolution only. No analog waveform solver. This source has no qualification evidence. It is stimulus and observation infrastructure. An external independent RTL implementation remains necessary for qualification.
-
+Use positive resistances and a sufficiently fast update clock. No ESD, leakage or silicon calibration is assumed. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
 Wire both ends to a resolved net. Select pulls and trigger masks before serving.
 
 Use standalone interface tasks only with the corresponding driver quiescent, reset released and an external timeout. Do not run a second service loop on the same pins.
+
+
+## Extended profile
+
+[Dual-driver real-number pad voltage and contention model](extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.

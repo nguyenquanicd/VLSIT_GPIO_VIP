@@ -10,3 +10,8 @@ Masked vectors, per-pin open drain, hold intervals, stable input filtering, risi
 ## Responder extension
 
 Resolved bidirectional pads with weak pulls, open drain and timed input-triggered responses. [Integration and limitations](spec/responder.md). Verification deferred.
+
+
+## Unreleased extended profile
+
+Dual-driver real-number pad voltage and contention model. See [integration notes](spec/extensions.md).

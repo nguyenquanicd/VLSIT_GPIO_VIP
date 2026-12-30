@@ -26,4 +26,9 @@ Resolved bidirectional pads with weak pulls, open drain and timed input-triggere
 
 Wire both ends to a resolved net. Select pulls and trigger masks before serving.
 
-**Current limits** — Digital strengths only. No analog voltage or timing model.
+**Current limits** — Use positive resistances and a sufficiently fast update clock. No ESD, leakage or silicon calibration is assumed.
+
+
+## Extended profile
+
+[Dual-driver real-number pad voltage and contention model](spec/extensions.md). The extended profile documents optional modes beyond the baseline above. Verification is deferred.
