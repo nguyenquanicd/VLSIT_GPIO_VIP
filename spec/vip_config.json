@@ -36,5 +36,7 @@
   "advanced_modes": "Piecewise rail clamp integration",
   "combinations": "Edge-triggered RC integration and injected current steps",
   "peer_features": "Wide GPIO edge triggers with debounce and open drain",
-  "peer_constraints": "Supply a positive pad count. Stability applies to the sampled vector. Weak pulls use digital resolution."
+  "peer_constraints": "Supply a positive pad count. Stability applies to the sampled vector. Weak pulls use digital resolution.",
+  "decoder": "Resolved GPIO transition records",
+  "decoder_config": "Edges are relative to the previous clock sample. The first record marks every bit changed."
 }
