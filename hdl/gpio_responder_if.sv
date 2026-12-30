@@ -19,9 +19,9 @@ package gpio_responder_pkg;
   endclass
 endpackage
 
-interface gpio_responder_if  (
+interface gpio_responder_if #(parameter int N=32) (
   input logic clk,rst_n,
-  inout wire [31:0] pads
+  inout wire [N-1:0] pads
 );
   timeunit 1ns; timeprecision 1ps;
   import gpio_responder_pkg::*;
@@ -35,9 +35,12 @@ interface gpio_responder_if  (
     else if(!replies.try_get(p)) p=new();
   endtask
 
-  logic [31:0] value,oe;
-  bit [31:0] pull_up,pull_down,open_drain,trigger_mask,trigger_value;
-  for(genvar i=0;i<32;i++) begin : pad
+  logic [N-1:0] value,oe;
+  bit [N-1:0] rise_mask,fall_mask;
+  int unsigned stable_clocks=1;
+  initial if(N<=0) $fatal(1,"Pad count");
+  bit [N-1:0] pull_up,pull_down,open_drain,trigger_mask,trigger_value;
+  for(genvar i=0;i<N;i++) begin : pad
     assign pads[i]=oe[i]?value[i]:1'bz;
     assign (weak1,weak0) pads[i]=pull_up[i]?1'b1:1'bz;
     assign (weak1,weak0) pads[i]=pull_down[i]?1'b0:1'bz;
@@ -49,10 +52,30 @@ interface gpio_responder_if  (
 
   task automatic respond();
     packet q,r;
-    do @(posedge clk); while((pads & trigger_mask)!==(trigger_value & trigger_mask));
-    q=new(); q.data.push_back(pads); requests.put(q); next_reply(r);
+    logic [N-1:0] previous,sample,edges;
+    int unsigned stable;
+    previous=pads; stable=0; edges=0;
+    forever begin
+      @(posedge clk); sample=pads;
+      if(!stable) edges=(~previous & sample & rise_mask)|(previous & ~sample & fall_mask);
+      if((sample & trigger_mask)!==(trigger_value & trigger_mask) ||
+         ((rise_mask | fall_mask)!=0 && (|edges)!==1)) stable=0;
+      else if(!stable || sample===previous) stable++;
+      else stable=0;
+      previous=sample;
+      if(stable && stable>=stable_clocks) break;
+    end
+    q=new(); q.count=N;
+    for(int k=0;k<N;k+=32) begin
+      q.data.push_back(sample>>k); q.side.push_back(edges>>k);
+    end
+    requests.put(q); next_reply(r);
     repeat(r.delay_cycles) @(posedge clk);
-    @(negedge clk); value=r.word(0); oe=r.strobe(0) & ~(open_drain & value);
+    @(negedge clk); value=0; oe=0;
+    for(int k=0;k<N;k+=32) begin
+      value|=N'(r.word(k/32))<<k; oe|=N'(r.strobe(k/32))<<k;
+    end
+    oe&=~(open_drain & value);
     repeat(r.count?r.count:1) @(posedge clk);
     @(negedge clk); oe=0;
   endtask

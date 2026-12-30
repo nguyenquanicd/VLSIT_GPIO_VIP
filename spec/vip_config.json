@@ -34,5 +34,7 @@
   "extensions": "Dual-driver real-number pad voltage and contention model",
   "profile": "Pad calibration, current injection, leakage and clamp response",
   "advanced_modes": "Piecewise rail clamp integration",
-  "combinations": "Edge-triggered RC integration and injected current steps"
+  "combinations": "Edge-triggered RC integration and injected current steps",
+  "peer_features": "Wide GPIO edge triggers with debounce and open drain",
+  "peer_constraints": "Supply a positive pad count. Stability applies to the sampled vector. Weak pulls use digital resolution."
 }

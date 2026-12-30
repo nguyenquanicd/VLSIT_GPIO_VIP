@@ -19,3 +19,8 @@ See [advanced modes](modes.md), [profile API](profiles.md), [earlier extensions]
 ## Status
 
 Design reference — Project GPIO electrical abstraction. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Wide GPIO edge triggers with debounce and open drain
+
+See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.

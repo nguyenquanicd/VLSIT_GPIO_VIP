@@ -35,3 +35,8 @@ See the [advanced mode API and configuration](modes.md). Runtime qualification i
 ## Edge-triggered RC integration and injected current steps
 
 See the [combined mode API](combinations.md). Runtime qualification is deferred.
+
+
+## Wide GPIO edge triggers with debounce and open drain
+
+See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.
