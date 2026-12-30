@@ -26,4 +26,5 @@ interface gpio_if(input logic clk, rst_n);
     input rst_n, out_data, oe, pin_in;
   endclocking
   gpio_checker u_checker (.*);
+  `include "gpio_block.svh"
 endinterface

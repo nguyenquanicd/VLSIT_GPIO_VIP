@@ -2,8 +2,8 @@
   "id": "010",
   "tag": "gpio",
   "protocol": "GPIO",
-  "scope": "32 independent tri-state enables and sampled input",
-  "deferred": "Drive strength and debounce",
+  "scope": "Masked vectors, per-pin open drain, hold intervals, stable input filtering, rising and falling event masks",
+  "deferred": "Digital pad model only. External pull resistors and analog strength excluded",
   "outputs": {
     "out_data": 32,
     "oe": 32
@@ -19,5 +19,14 @@
   "qualification": "NOT_RUN",
   "approved_gates": [],
   "schema": "vlsit_preview/1",
-  "status": "UNQUALIFIED"
+  "status": "UNQUALIFIED",
+  "reference": "Project GPIO profile",
+  "block_options": {
+    "opt_enable": "'1",
+    "opt_open_drain": "0",
+    "opt_hold_cycles": "1",
+    "opt_stable_cycles": "1",
+    "opt_rising": "'1",
+    "opt_falling": "'1"
+  }
 }

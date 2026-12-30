@@ -8,11 +8,19 @@ class gpio_driver extends uvm_driver #(gpio_item);
     forever begin
       seq_item_port.get_next_item(req);
       done=0;
+      req.status=0;
+      req.responses.delete();
       fork
         begin
           do cfg.vif.tick(); while(cfg.vif.rst_n!==1);
           fork
-            begin cfg.vif.transfer(req.data, req.mask, req.cycles, req.result); done=1; end
+            begin
+              if(req.extended_mode)
+                cfg.vif.transfer_block(req.opt_enable, req.opt_open_drain, req.opt_hold_cycles, req.opt_stable_cycles, req.opt_rising, req.opt_falling,
+                                       req.words,req.masks,req.responses,req.status);
+              else cfg.vif.transfer(req.data, req.mask, req.cycles, req.result);
+              done=1;
+            end
             wait(cfg.vif.rst_n!==1);
           join_any
           disable fork;
@@ -22,6 +30,7 @@ class gpio_driver extends uvm_driver #(gpio_item);
       disable fork;
       req.aborted=!done;
       if(!done) begin
+        req.status=4;
         cfg.vif.idle();
         `uvm_error("ABORT","Reset or timeout during request")
       end

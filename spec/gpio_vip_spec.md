@@ -1,6 +1,6 @@
-# GPIO draft interface contract
+# GPIO legacy single-request contract
 
-32 independent tri-state enables and sampled input. Deferred scope includes Drive strength and debounce.
+32 independent tri-state enables and sampled input. Single-request API excludes Drive strength and debounce.
 
 Drive pins (name and optional width) — out_data:32 oe:32. Sense pins — pin_in:32.
 Request fields — data:32 mask:32 cycles:8. Default example — `mask='1; data=1;`.
@@ -10,3 +10,5 @@ Supply clk and active-low rst_n. The active driver begins on falling edges. One 
 The sequence retains the request object. Inspect its aborted flag and 32-bit result after completion. The result holds read samples for implemented read paths. Unsupported responses are outside this draft. The monitor publishes one sample per rising edge outside reset. Coverage samples the low bit of out_data and pin_in. The assertion in requirements.csv is a proposed check only.
 
 No approved baseline. Specification intake, protocol and independent DUT research, trace planning, architecture review and qualification remain pending.
+
+See [block transfers](block_api.md) for extended behavior.

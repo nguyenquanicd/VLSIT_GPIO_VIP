@@ -2,7 +2,7 @@
 
 **Development preview · NOT_RUN · no approved gates**
 
-32 independent tri-state enables and sampled input. Deferred scope includes Drive strength and debounce.
+Masked vectors, per-pin open drain, hold intervals, stable input filtering, rising and falling event masks. Deferred scope includes Digital pad model only. External pull resistors and analog strength excluded.
 
 [Draft contract](spec/gpio_vip_spec.md) · [Interface and transfer task](hdl/gpio_if.sv) · [Active example](examples/quickstart/gpio_quickstart.sv) · [Passive example](examples/passive/gpio_passive.sv)
 
@@ -13,3 +13,7 @@ The sample stream is agent.monitor.samples. The item test checks constructor def
 [Checker](hdl/gpio_checker.sv) · [Preview configuration](spec/vip_config.json) · [Parent catalog](https://github.com/nguyenquanicd/VLSIT_OPEN_VIP_CORE)
 
 The preview configuration documents the source interface. It has not been approved as a flow input. The self-test covers item construction only. The shared base snapshot comes from VLSIT_ASIC_VIP_DESIGN_AI_FLOW d27f1da35e6d.
+
+## Extended transfers
+
+[Block API, protocol options and limitations](spec/block_api.md) · Development source, verification deferred.
