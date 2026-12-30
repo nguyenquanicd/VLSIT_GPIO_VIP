@@ -1,0 +1,23 @@
+{
+  "id": "010",
+  "tag": "gpio",
+  "protocol": "GPIO",
+  "scope": "32 independent tri-state enables and sampled input",
+  "deferred": "Drive strength and debounce",
+  "outputs": {
+    "out_data": 32,
+    "oe": 32
+  },
+  "inputs": {
+    "pin_in": 32
+  },
+  "request": {
+    "data": 32,
+    "mask": 32,
+    "cycles": 8
+  },
+  "qualification": "NOT_RUN",
+  "approved_gates": [],
+  "schema": "vlsit_preview/1",
+  "status": "UNQUALIFIED"
+}

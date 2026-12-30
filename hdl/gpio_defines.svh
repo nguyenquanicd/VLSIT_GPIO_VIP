@@ -1,0 +1,4 @@
+`ifndef GPIO_VIP_DEFINES_SVH
+`define GPIO_VIP_DEFINES_SVH
+`define GPIO_VIP_CHECK_ID "GPIO_001"
+`endif

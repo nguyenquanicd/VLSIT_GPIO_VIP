@@ -1,0 +1,11 @@
++incdir+uvm
++incdir+uvm/seq
++incdir+hdl
+hdl/gpio_chk_pkg.sv
+hdl/gpio_checker.sv
+hdl/gpio_if.sv
+uvm/gpio_vip_pkg.sv
+selftest/tests/gpio_item_test.sv
++incdir+selftest
+selftest/gpio_st_pkg.sv
+selftest/gpio_st_tb_top.sv
