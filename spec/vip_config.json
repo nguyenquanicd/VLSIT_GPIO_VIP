@@ -3,7 +3,7 @@
   "tag": "gpio",
   "protocol": "GPIO",
   "scope": "Masked vectors, per-pin open drain, hold intervals, stable input filtering, rising and falling event masks",
-  "deferred": "Digital pad model only. External pull resistors and analog strength excluded",
+  "deferred": "Digital strengths only. No analog voltage or timing model.",
   "outputs": {
     "out_data": 32,
     "oe": 32
@@ -28,5 +28,7 @@
     "opt_stable_cycles": "1",
     "opt_rising": "'1",
     "opt_falling": "'1"
-  }
+  },
+  "responder": "Resolved bidirectional pads with weak pulls, open drain and timed input-triggered responses",
+  "role_extension": "Digital resolved pulls, contention and event-driven pad replies"
 }

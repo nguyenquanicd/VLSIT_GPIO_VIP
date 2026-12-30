@@ -17,4 +17,11 @@ Each entry drives one vector and is overwritten by the stable input. Optional ma
 
 Status 0 indicates task completion, 1 rejects an invalid option or length, 2 reports a bus or frame error, 3 reports busy or arbitration loss, and 4 reports reset or watchdog expiry. Inspect responses and words after the sequence finishes. A partial result following reset is invalid. Increase cfg.max_cycles for long transfers.
 
-Deferred scope — Digital pad model only. External pull resistors and analog strength excluded. This is an unqualified source extension. Pin samples are available through monitor.samples. They do not constitute a protocol decoder or compliance evidence.
+The initial single-role scope is extended below. This is an unqualified source extension. Pin samples are available through monitor.samples. They do not constitute a protocol decoder or compliance evidence.
+
+
+## Updated scope
+
+Digital resolved pulls, contention and event-driven pad replies. Wire both ends to a resolved net. Select pulls and trigger masks before serving.
+
+Digital strengths only. No analog voltage or timing model. See [responder usage](responder.md).

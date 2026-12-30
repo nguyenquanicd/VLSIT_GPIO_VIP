@@ -5,3 +5,8 @@ Initial unverified initiator and pin monitor preview.
 ## Unreleased block API
 
 Masked vectors, per-pin open drain, hold intervals, stable input filtering, rising and falling event masks. Verification deferred.
+
+
+## Responder extension
+
+Resolved bidirectional pads with weak pulls, open drain and timed input-triggered responses. [Integration and limitations](spec/responder.md). Verification deferred.

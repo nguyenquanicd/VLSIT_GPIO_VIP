@@ -2,7 +2,7 @@
 
 **Development preview · NOT_RUN · no approved gates**
 
-Masked vectors, per-pin open drain, hold intervals, stable input filtering, rising and falling event masks. Deferred scope includes Digital pad model only. External pull resistors and analog strength excluded.
+Masked vectors, per-pin open drain, hold intervals, stable input filtering, rising and falling event masks. See [current limits](spec/responder.md).
 
 [Draft contract](spec/gpio_vip_spec.md) · [Interface and transfer task](hdl/gpio_if.sv) · [Active example](examples/quickstart/gpio_quickstart.sv) · [Passive example](examples/passive/gpio_passive.sv)
 
@@ -17,3 +17,13 @@ The preview configuration documents the source interface. It has not been approv
 ## Extended transfers
 
 [Block API, protocol options and limitations](spec/block_api.md) · Development source, verification deferred.
+
+
+## Responder extension
+
+Resolved bidirectional pads with weak pulls, open drain and timed input-triggered responses. [Integration and limitations](spec/responder.md). Verification deferred.
+
+
+Wire both ends to a resolved net. Select pulls and trigger masks before serving.
+
+**Current limits** — Digital strengths only. No analog voltage or timing model.
