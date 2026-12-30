@@ -1,4 +1,4 @@
-module gpio_checker(
+interface gpio_checker(
   input logic clk,
   input logic rst_n,
   input logic [31:0] out_data,
@@ -10,4 +10,4 @@ module gpio_checker(
     !$isunknown(oe)) else $error(gpio_chk_pkg::CHECK_ID);
   c_gpio_activity: cover property (@(posedge clk) disable iff (rst_n!==1'b1)
     1);
-endmodule
+endinterface
