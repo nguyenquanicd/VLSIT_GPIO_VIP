@@ -7,7 +7,9 @@ package gpio_responder_pkg;
     bit needs_reply;
     longint unsigned sample_cycle,dropped_before;
     time captured_at,finished_at;
-    typedef enum {CAPTURED,DRIVEN,EXPIRED,OVERFLOW,NO_POLICY} outcome_t;
+    longint unsigned answer_cycle,start_cycle,end_cycle,blocked_cycles;
+    logic [31:0] reserved[$],enabled[$],mismatch[$];
+    typedef enum {CAPTURED,DRIVEN,EXPIRED,OVERFLOW,NO_POLICY,INVALID_MASK} outcome_t;
     outcome_t outcome;
     logic [31:0] rose[$],fell[$],unknown_seen[$],qualified[$];
     bit [63:0] address;
@@ -52,6 +54,12 @@ interface gpio_responder_if #(parameter int N=32) (
   bit [N-1:0] rise_mask,fall_mask;
   int unsigned stable_clocks=1;
   bit independent_pins,require_all_edges;
+  bit [N-1:0] vector_mask;
+  function automatic bit [N-1:0] vector_group();
+    bit [N-1:0] group;
+    group=vector_mask|rise_mask|fall_mask|trigger_mask;
+    return group?group:'1;
+  endfunction
   int unsigned rise_ticks[N],fall_ticks[N];
   typedef gpio_filter_pkg::pin_filter #(N) filter_t;
   function automatic filter_t make_filter();
@@ -100,6 +108,9 @@ interface gpio_responder_if #(parameter int N=32) (
 
   // Optional capture pipeline. Only the consumer drives pads.
   bit continuous_capture,include_driven_pins,repeat_levels;
+  bit parallel_replies;
+  int unsigned max_active,peak_active;
+  longint unsigned invalid_masks;
   int unsigned capture_capacity=64,reply_timeout=0;
   longint unsigned sample_cycle,dropped_events,expired_tickets,served_events;
   packet backlog[$];
@@ -165,11 +176,10 @@ interface gpio_responder_if #(parameter int N=32) (
       fork
         begin
           if(continuous_capture) begin
-            if(!independent_pins || !capture_capacity)
-              $fatal(1,"Continuous capture requires independent pins and positive capacity");
+            if(!capture_capacity) $fatal(1,"Continuous capture requires positive capacity");
             fork
               sample_events();
-              service_events();
+              begin if(parallel_replies) schedule_events(); else service_events(); end
             join
           end else forever respond();
         end
@@ -181,6 +191,7 @@ interface gpio_responder_if #(parameter int N=32) (
       issued.delete(); answers.delete(); backlog.delete();
       sample_cycle=0; dropped_events=0; served_events=0;
       expired_tickets=0; peak_pending=0; skipped_events=0;
+      peak_active=0; invalid_masks=0;
       if(flush_on_reset) discard_queued();
     end
   endtask
@@ -245,14 +256,17 @@ task automatic sample_events();
       begin
         bit [N-1:0] prior_unknown;
         prior_unknown=f.unknown_seen;
-        f.sample(raw,stable_clocks);
+        if(independent_pins) f.sample(raw,stable_clocks);
+        else f.sample_vector(raw,stable_clocks,vector_group());
         f.unknown_seen=(f.unknown_seen & ~excluded) | (prior_unknown & excluded);
       end
       up|=f.rose & rise_mask; down|=f.fell & fall_mask;
       has_edges=|(rise_mask|fall_mask);
       levels_ok=(f.qualified & trigger_mask)==trigger_mask &&
                 (f.accepted & trigger_mask)===(trigger_value & trigger_mask);
-      if(!has_edges && !trigger_mask) levels_ok=&f.qualified;
+      if(!has_edges && !trigger_mask)
+        levels_ok=independent_pins?(&f.qualified):(f.qualified==vector_group());
+      if(!independent_pins && f.qualified!=vector_group()) levels_ok=0;
       if(!levels_ok) begin
         // A one-sample glitch must not rearm a persistent level trigger.
         if(|(f.qualified & trigger_mask & (f.accepted ^ trigger_value)) ||
@@ -307,6 +321,120 @@ task automatic sample_events();
       end
       drive_reply(r); served_events++; report_event(q,packet::DRIVEN);
       void'(backlog.pop_front());
+    end
+  endtask
+// One process owns the pad vector. Pin reservations include open-drain
+  // releases, which must not be overwritten by another local response.
+  typedef struct {
+    packet owner;
+    bit [N-1:0] pins;
+    logic [N-1:0] levels,drive;
+    longint unsigned due,finish;
+    bit active;
+  } pad_job_t;
+
+  task automatic schedule_events();
+    pad_job_t jobs[longint unsigned];
+    forever begin
+      bit [N-1:0] busy,waiting;
+      logic [N-1:0] next_oe,next_value;
+      int unsigned active_count;
+      int i;
+      @(negedge clk);
+      if(rst_n!==1) return;
+      busy=0; waiting=0; next_oe=0; next_value=0; active_count=0;
+      // Retire all completed pulses first, including younger pulses.
+      for(i=backlog.size()-1;i>=0;i--) begin
+        packet q;
+        longint unsigned key;
+        q=backlog[i]; key=q.ticket;
+        if(!jobs.exists(key) || !jobs[key].active) continue;
+        if(sample_cycle>=jobs[key].finish) begin
+          q.end_cycle=sample_cycle;
+          served_events++; report_event(q,packet::DRIVEN);
+          jobs.delete(key); backlog.delete(i);
+        end else begin
+          busy|=jobs[key].pins;
+          active_count++;
+        end
+      end
+      i=0;
+      while(i<backlog.size()) begin
+        packet q,r;
+        pad_job_t job;
+        longint unsigned key;
+        q=backlog[i]; key=q.ticket;
+        if(!jobs.exists(key)) begin
+          r=null;
+          if(q.needs_reply) begin
+            if(answers.exists(key)) begin
+              r=answers[key]; answers.delete(key);
+            end else if(reply_timeout && sample_cycle-q.sample_cycle>=reply_timeout) begin
+              issued.delete(key); expired_tickets++;
+              report_event(q,packet::EXPIRED); backlog.delete(i); continue;
+            end else begin i++; continue; end
+          end else if(!replies.try_get(r)) begin
+            if(blocking_reply) begin i++; continue; end
+            skipped_events++; report_event(q,packet::NO_POLICY); backlog.delete(i); continue;
+          end
+          if(r==null) begin
+            skipped_events++; report_event(q,packet::NO_POLICY); backlog.delete(i); continue;
+          end
+          begin
+            logic [N-1:0] mask;
+            mask=0; job.levels=0;
+            for(int k=0;k<N;k+=32) begin
+              mask|=N'(r.strobe(k/32))<<k;
+              job.levels|=N'(r.word(k/32))<<k;
+            end
+            if($isunknown(mask)) begin
+              invalid_masks++; report_event(q,packet::INVALID_MASK);
+              backlog.delete(i); continue;
+            end
+            job.pins=mask;
+          end
+          job.drive=job.pins & ~(open_drain & job.levels);
+          job.owner=q; job.active=0;
+          job.due=sample_cycle+r.delay_cycles;
+          job.finish=r.count?r.count:1;
+          q.answer_cycle=sample_cycle;
+          for(int k=0;k<N;k+=32) begin
+            q.reserved.push_back(job.pins>>k);
+            q.enabled.push_back(job.drive>>k);
+            q.mismatch.push_back(0);
+          end
+          jobs[key]=job;
+        end
+        job=jobs[key];
+        if(!job.active) begin
+          if(job.due>sample_cycle || |(job.pins & (busy|waiting)) ||
+             (max_active && active_count>=max_active)) begin
+            if(job.due<=sample_cycle) q.blocked_cycles++;
+            waiting|=job.pins;
+            i++; continue;
+          end
+          job.active=1; job.finish+=sample_cycle;
+          jobs[key]=job; q.start_cycle=sample_cycle;
+          busy|=job.pins; active_count++;
+        end
+        next_oe|=job.drive;
+        next_value|=job.levels & job.pins;
+        i++;
+      end
+      if(active_count>peak_active) peak_active=active_count;
+      {oe,value}={next_oe,next_value};
+      @(posedge clk);
+      if(rst_n!==1) return;
+      // The producer may append at this edge. It never edits live jobs.
+      foreach(jobs[key]) if(jobs[key].active) begin
+        packet q;
+        q=jobs[key].owner;
+        for(int k=0;k<N;k++) begin
+          if(jobs[key].drive[k]===1 &&
+             ($isunknown(pads[k]) || pads[k]!==jobs[key].levels[k]))
+            q.mismatch[k/32][k%32]=1;
+        end
+      end
     end
   endtask
 endinterface

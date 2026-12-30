@@ -33,3 +33,7 @@ Runtime qualification remains deferred.
 ## Independent pad qualification
 
 See [directional thresholds, combined triggers and passive observation](pin_filter.md).
+
+## Concurrent responses
+
+See [continuous group filtering and parallel pulses](parallel.md) for pin ownership, timing and readback mismatches.

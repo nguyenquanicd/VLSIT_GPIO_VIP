@@ -91,3 +91,7 @@ See [directional thresholds, combined triggers and passive observation](pin_filt
 ## Continuous event capture
 
 See [trigger queue, reply deadlines and event outcomes](continuous.md).
+
+## Concurrent responses
+
+See [continuous group filtering and parallel pulses](parallel.md) for pin ownership, timing and readback mismatches.

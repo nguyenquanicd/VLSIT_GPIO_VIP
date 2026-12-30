@@ -28,3 +28,7 @@ See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred
 ## Continuous event capture
 
 See [trigger queue, reply deadlines and event outcomes](continuous.md).
+
+## Concurrent responses
+
+See [continuous group filtering and parallel pulses](parallel.md) for pin ownership, timing and readback mismatches.

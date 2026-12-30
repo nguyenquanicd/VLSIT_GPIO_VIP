@@ -9,6 +9,32 @@ package gpio_filter_pkg;
       accepted=initial_value; candidate=initial_value;
       foreach(streak[k]) unknown_seen[k]=$isunknown(initial_value[k]);
     endfunction
+    int unsigned vector_streak;
+    function void sample_vector(input logic [N-1:0] raw,input int unsigned fallback,
+                                input bit [N-1:0] selected);
+      int unsigned limit;
+      bit invalid;
+      limit=fallback?fallback:1;
+      invalid=0; rose=0; fell=0; qualified=0;
+      foreach(streak[k]) begin
+        if(!selected[k]) accepted[k]=raw[k];
+        else if($isunknown(raw[k])) begin
+          accepted[k]=raw[k]; unknown_seen[k]=1; invalid=1;
+        end else if(raw[k] && rise_ticks[k]>limit) limit=rise_ticks[k];
+        else if(!raw[k] && fall_ticks[k]>limit) limit=fall_ticks[k];
+      end
+      if(invalid) begin vector_streak=0; return; end
+      if(!vector_streak || (raw & selected)!==(candidate & selected)) begin
+        candidate=raw; vector_streak=1;
+      end else if(vector_streak<limit) vector_streak++;
+      if(vector_streak<limit) return;
+      qualified=selected;
+      foreach(streak[k]) if(selected[k]) begin
+        rose[k]=accepted[k]===0 && raw[k]===1;
+        fell[k]=accepted[k]===1 && raw[k]===0;
+        accepted[k]=raw[k];
+      end
+    endfunction
     function void sample(input logic [N-1:0] raw,input int unsigned fallback);
       rose=0; fell=0; qualified=0;
       foreach(streak[k]) begin

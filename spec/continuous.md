@@ -1,6 +1,6 @@
 # GPIO capture during reply processing
 
-Set independent_pins and continuous_capture before serve. The [per-pin thresholds](pin_filter.md) remain active through response waits, delays and output pulses. The default serial responder is unchanged. Configure masks and policy settings before starting traffic.
+This example uses independent_pins and continuous_capture with parallel_replies cleared. The [per-pin thresholds](pin_filter.md) remain active through response waits, delays and output pulses. The default serial responder is unchanged. Configure masks and policy settings before starting traffic.
 
 ## Example
 
@@ -38,7 +38,7 @@ Call configure_peer before starting peer.serve(). Run handle_one in a loop in pa
 
 ## Reply selection
 
-Tickets are published immediately. Applications can answer them in any order using the original handles. One driver serves replies in capture order. The reply_timeout starts when a ticket reaches the head and counts falling clock intervals. Zero waits indefinitely. Expiration invalidates the handle and advances the queue without driving. Reply delay and drive duration are separate from the timeout.
+Tickets are published immediately. Applications can answer them in any order using the original handles. With parallel_replies cleared, one driver serves replies in capture order. The reply_timeout starts when a ticket reaches the head and counts falling clock intervals. Zero waits indefinitely. Expiration invalidates the handle and advances the queue without driving. Reply delay and drive duration are separate from the timeout.
 
 For FIFO operation, blocking_reply waits for a policy. In continuous nonblocking mode a missing policy skips drive. Supply a mask word for every group of 32 pins to restrict output enables. Missing mask words default to all ones. Keep one consumer per mailbox.
 
@@ -49,3 +49,7 @@ Set report_outcomes to publish terminal snapshots on the outcomes mailbox or the
 served_events, expired_tickets, dropped_events and skipped_events are per-reset counters. Reset releases outputs, cancels in-flight work and invalidates tickets without emitting a terminal snapshot for canceled entries. Select flush_on_reset to discard queued mailbox records as well. Otherwise use epoch to distinguish earlier observations.
 
 Runtime qualification is pending.
+
+## Concurrent responses
+
+See [continuous group filtering and parallel pulses](parallel.md) for pin ownership, timing and readback mismatches.
