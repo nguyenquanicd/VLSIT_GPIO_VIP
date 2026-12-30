@@ -24,3 +24,7 @@ Design reference — Project GPIO electrical abstraction. Runtime qualification 
 ## Independent pad qualification
 
 See [directional thresholds, combined triggers and passive observation](pin_filter.md).
+
+## Continuous event capture
+
+See [trigger queue, reply deadlines and event outcomes](continuous.md).

@@ -24,3 +24,7 @@ Design reference — Project GPIO electrical abstraction. Runtime qualification 
 ## Wide GPIO edge triggers with debounce and open drain
 
 See the [peer and monitor API](peer_modes.md). Runtime qualification is deferred.
+
+## Continuous event capture
+
+See [trigger queue, reply deadlines and event outcomes](continuous.md).

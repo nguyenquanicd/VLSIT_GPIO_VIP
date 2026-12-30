@@ -5,6 +5,10 @@ package gpio_responder_pkg;
     longint unsigned ticket;
     int unsigned epoch;
     bit needs_reply;
+    longint unsigned sample_cycle,dropped_before;
+    time captured_at,finished_at;
+    typedef enum {CAPTURED,DRIVEN,EXPIRED,OVERFLOW,NO_POLICY} outcome_t;
+    outcome_t outcome;
     logic [31:0] rose[$],fell[$],unknown_seen[$],qualified[$];
     bit [63:0] address;
     bit [31:0] id,meta,code;
@@ -94,6 +98,38 @@ interface gpio_responder_if #(parameter int N=32) (
     oe=0; value=0;
   endtask
 
+  // Optional capture pipeline. Only the consumer drives pads.
+  bit continuous_capture,include_driven_pins,repeat_levels;
+  int unsigned capture_capacity=64,reply_timeout=0;
+  longint unsigned sample_cycle,dropped_events,expired_tickets,served_events;
+  packet backlog[$];
+  bit report_outcomes;
+  mailbox #(packet) outcomes=new();
+  longint unsigned skipped_events;
+  function automatic void report_event(input packet q,input packet::outcome_t result);
+    packet snapshot;
+    if(!report_outcomes) return;
+    snapshot=new q;
+    snapshot.outcome=result; snapshot.finished_at=$time;
+    snapshot.epoch=reset_epoch; snapshot.needs_reply=0;
+    if(!outcomes.try_put(snapshot)) $fatal(1,"GPIO outcome publication failed");
+  endfunction
+  int unsigned peak_pending;
+  function automatic int unsigned pending_count();
+    return backlog.size();
+  endfunction
+
+  task automatic drive_reply(input packet r);
+    repeat(r.delay_cycles) @(posedge clk);
+    @(negedge clk); value=0; oe=0;
+    for(int k=0;k<N;k+=32) begin
+      value|=N'(r.word(k/32))<<k; oe|=N'(r.strobe(k/32))<<k;
+    end
+    oe&=~(open_drain & value);
+    repeat(r.count?r.count:1) @(posedge clk);
+    @(negedge clk); oe=0;
+  endtask
+
   task automatic respond();
     packet q,r;
     logic [N-1:0] previous,sample,edges;
@@ -117,14 +153,7 @@ interface gpio_responder_if #(parameter int N=32) (
       end
     end
     request_reply(q,r);
-    repeat(r.delay_cycles) @(posedge clk);
-    @(negedge clk); value=0; oe=0;
-    for(int k=0;k<N;k+=32) begin
-      value|=N'(r.word(k/32))<<k; oe|=N'(r.strobe(k/32))<<k;
-    end
-    oe&=~(open_drain & value);
-    repeat(r.count?r.count:1) @(posedge clk);
-    @(negedge clk); oe=0;
+    drive_reply(r);
   endtask
 
   task automatic serve();
@@ -134,13 +163,24 @@ interface gpio_responder_if #(parameter int N=32) (
     forever begin
       wait(rst_n===1);
       fork
-        begin forever respond(); end
+        begin
+          if(continuous_capture) begin
+            if(!independent_pins || !capture_capacity)
+              $fatal(1,"Continuous capture requires independent pins and positive capacity");
+            fork
+              sample_events();
+              service_events();
+            join
+          end else forever respond();
+        end
         wait(rst_n!==1);
       join_any
       disable fork;
       idle();
       reset_epoch++;
-      issued.delete(); answers.delete();
+      issued.delete(); answers.delete(); backlog.delete();
+      sample_cycle=0; dropped_events=0; served_events=0;
+      expired_tickets=0; peak_pending=0; skipped_events=0;
       if(flush_on_reset) discard_queued();
     end
   endtask
@@ -159,6 +199,7 @@ interface gpio_responder_if #(parameter int N=32) (
     packet old;
     while(requests.try_get(old)) begin end
     while(replies.try_get(old)) begin end
+    while(outcomes.try_get(old)) begin end
 
   endfunction
 
@@ -184,5 +225,88 @@ interface gpio_responder_if #(parameter int N=32) (
     while(!answers.exists(q.ticket)) @answer_available;
     r=answers[q.ticket];
     answers.delete(q.ticket);
+  endtask
+task automatic sample_events();
+    filter_t f;
+    bit [N-1:0] up,down,excluded;
+    bit level_latched;
+    f=make_filter();
+    forever begin
+      logic [N-1:0] raw;
+      bit levels_ok,has_edges;
+      packet q;
+      @(posedge clk);
+      if(rst_n!==1) return;
+      sample_cycle++;
+      raw=pads;
+      excluded=include_driven_pins?'0:oe;
+      // Ignore self-drive and establish a fresh baseline on release.
+      for(int i=0;i<N;i++) if(excluded[i]) raw[i]=1'bz;
+      begin
+        bit [N-1:0] prior_unknown;
+        prior_unknown=f.unknown_seen;
+        f.sample(raw,stable_clocks);
+        f.unknown_seen=(f.unknown_seen & ~excluded) | (prior_unknown & excluded);
+      end
+      up|=f.rose & rise_mask; down|=f.fell & fall_mask;
+      has_edges=|(rise_mask|fall_mask);
+      levels_ok=(f.qualified & trigger_mask)==trigger_mask &&
+                (f.accepted & trigger_mask)===(trigger_value & trigger_mask);
+      if(!has_edges && !trigger_mask) levels_ok=&f.qualified;
+      if(!levels_ok) begin
+        // A one-sample glitch must not rearm a persistent level trigger.
+        if(|(f.qualified & trigger_mask & (f.accepted ^ trigger_value)) ||
+           (!trigger_mask && !has_edges)) level_latched=0;
+        continue;
+      end
+      if(has_edges) begin
+        if(require_all_edges && (up!=rise_mask || down!=fall_mask)) continue;
+        if(!(up|down)) continue;
+      end else begin
+        if(level_latched && !repeat_levels) continue;
+        level_latched=1;
+      end
+      q=pin_record(f,up,down);
+      q.sample_cycle=sample_cycle; q.captured_at=$time;
+      q.dropped_before=dropped_events;
+      up=0; down=0; f.unknown_seen=0;
+      if(backlog.size()>=capture_capacity) begin
+        dropped_events++; report_event(q,packet::OVERFLOW);
+        continue;
+      end
+      notify_request(q,ticket_mode);
+      backlog.push_back(q);
+      if(backlog.size()>peak_pending) peak_pending=backlog.size();
+    end
+  endtask
+
+  task automatic service_events();
+    forever begin
+      packet q,r;
+      int unsigned waited;
+      // Observe producer changes on the opposite edge. Keep the head
+      // in the queue until the drive has finished or the ticket expires.
+      while(!backlog.size()) @(negedge clk);
+      q=backlog[0]; waited=0;
+      if(q.needs_reply) begin
+        while(!answers.exists(q.ticket) && (!reply_timeout || waited<reply_timeout)) begin
+          @(negedge clk); waited++;
+        end
+        if(!answers.exists(q.ticket)) begin
+          issued.delete(q.ticket); expired_tickets++;
+          report_event(q,packet::EXPIRED);
+          void'(backlog.pop_front());
+          continue;
+        end
+        r=answers[q.ticket]; answers.delete(q.ticket);
+      end else if(blocking_reply) replies.get(r);
+      else if(!replies.try_get(r)) begin
+        skipped_events++; report_event(q,packet::NO_POLICY);
+        void'(backlog.pop_front());
+        continue;
+      end
+      drive_reply(r); served_events++; report_event(q,packet::DRIVEN);
+      void'(backlog.pop_front());
+    end
   endtask
 endinterface

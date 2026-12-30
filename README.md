@@ -79,3 +79,7 @@ See [interface types and example](spec/typed_uvm.md).
 ## Independent pad qualification
 
 See [directional thresholds, combined triggers and passive observation](spec/pin_filter.md).
+
+## Continuous event capture
+
+See [trigger queue, reply deadlines and event outcomes](spec/continuous.md).

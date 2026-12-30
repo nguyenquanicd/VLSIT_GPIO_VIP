@@ -4,10 +4,10 @@ class gpio_typed_responder #(int N=32) extends uvm_component;
   typedef virtual gpio_responder_if #(N) vif_t;
   `uvm_component_param_utils(self_t)
   vif_t vif;
-  uvm_analysis_port #(gpio_responder_pkg::packet) observed;
+  uvm_analysis_port #(gpio_responder_pkg::packet) observed,outcomes;
   function new(string name,uvm_component parent);
     super.new(name,parent);
-    observed=new("observed",this);
+    observed=new("observed",this); outcomes=new("outcomes",this);
   endfunction
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
@@ -27,6 +27,11 @@ class gpio_typed_responder #(int N=32) extends uvm_component;
     gpio_responder_pkg::packet p;
     fork
       vif.serve();
+      forever begin
+        gpio_responder_pkg::packet result;
+        vif.outcomes.get(result);
+        outcomes.write(result);
+      end
       forever begin
         vif.requests.get(p);
         observed.write(p);

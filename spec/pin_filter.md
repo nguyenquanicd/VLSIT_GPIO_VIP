@@ -4,7 +4,7 @@ Configure gpio_responder_if #(N) before arming the peer. The default vector trig
 
 * stable_clocks is the default threshold. Nonzero rise_ticks[k] and fall_ticks[k] override the high and low dwell times. A change of candidate restarts that pin's streak. X and Z invalidate its baseline. A subsequent qualified known level reestablishes the baseline without generating an edge.
 * Set rise_mask and fall_mask to accumulate requested edges. Setting require_all_edges waits for every requested direction, including both edges of a pin if both masks select it. Otherwise one qualifying edge suffices. Edges remain latched until the request is issued.
-* Every pin selected by trigger_mask must currently be qualified and match trigger_value. Leave both edge masks empty for level-only triggering. With all three masks empty, every pin must be qualified. The responder rearms after serving the reply. It does not capture new requests while driving a reply.
+* Every pin selected by trigger_mask must currently be qualified and match trigger_value. Leave both edge masks empty for level-only triggering. With all three masks empty, every pin must be qualified. The default responder rearms after serving the reply. Enable continuous_capture to queue events during reply processing.
 * Request data holds accepted levels. side combines qualifying edges. rose and fell retain direction. qualified and unknown_seen report current stability and the history of X/Z since arming. Pack each field in low-first 32-bit words and ignore padding beyond count. In ticket mode, respond using the published request handle.
 * Use gpio_pad_monitor #(N) with its own virtual interface binding to observe pads during reply delays and drive windows. Its transitions analysis port publishes the initial sample, accepted-level changes and qualification changes. Here rose and fell describe one sample and unknown_seen spans the reset epoch. The monitor does not start serve or dequeue requests. Leave pull_up and pull_down disabled for observation alone.
 
@@ -45,3 +45,7 @@ The independent 65-pad example waits for pin 64 rising and pin 2 falling with pi
 ~~~
 
 Digital filtering operates on sampled logic values. Pad characterization and physical limits remain device-specific. Runtime qualification is pending.
+
+## Continuous event capture
+
+See [trigger queue, reply deadlines and event outcomes](continuous.md).

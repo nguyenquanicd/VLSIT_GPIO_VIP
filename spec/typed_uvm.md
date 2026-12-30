@@ -17,3 +17,7 @@ endfunction
 ~~~
 
 The example is a compilation reference. Runtime qualification is deferred.
+
+## Continuous event capture
+
+See [trigger queue, reply deadlines and event outcomes](continuous.md).
