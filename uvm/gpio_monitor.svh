@@ -163,28 +163,19 @@ class gpio_monitor extends uvm_monitor;
   endtask
 
   gpio_sample previous;
-  int unsigned streak[32];
-  logic [31:0] candidate;
+  gpio_filter_pkg::pin_filter #(32) debounce;
   function void flush_decoder();
-    previous=null; candidate=0; foreach(streak[k]) streak[k]=0;
+    previous=null; debounce=null;
   endfunction
 
   function void decode_step(gpio_sample p);
-
     transfer_t item;
     logic [31:0] sampled;
-    sampled=p.pin_in;
-    if(previous!=null && cfg.monitor_stable_ticks>1) begin
-      foreach(streak[k]) begin
-        if($isunknown(p.pin_in[k]) || p.pin_in[k]===previous.pin_in[k]) streak[k]=0;
-        else begin
-          if(!streak[k] || candidate[k]!==p.pin_in[k]) begin
-            streak[k]=1; candidate[k]=p.pin_in[k];
-          end else streak[k]++;
-          if(streak[k]<cfg.monitor_stable_ticks) sampled[k]=previous.pin_in[k];
-        end
-      end
-    end
+    if(debounce==null) debounce=new(p.pin_in);
+    debounce.rise_ticks=cfg.monitor_rise_ticks;
+    debounce.fall_ticks=cfg.monitor_fall_ticks;
+    debounce.sample(p.pin_in,cfg.monitor_stable_ticks);
+    sampled=debounce.accepted;
     if(previous==null || sampled!==previous.pin_in || p.oe!==previous.oe ||
        p.out_data!==previous.out_data) begin
       item=begin_transfer("transition");

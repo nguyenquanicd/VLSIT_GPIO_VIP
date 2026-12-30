@@ -117,3 +117,84 @@ class gpio_chain_seq extends uvm_sequence #(gpio_item);
     unlock();
   endtask
 endclass
+
+class gpio_wait_pins_cmd extends gpio_service_item;
+  `uvm_object_utils(gpio_wait_pins_cmd)
+  bit [31:0] p_rise_mask; // input
+  bit [31:0] p_fall_mask; // input
+  bit [31:0] p_level_mask; // input
+  bit [31:0] p_level_value; // input
+  int unsigned p_defaults_ticks; // input
+  int unsigned p_high_ticks[$]; // input
+  int unsigned p_low_ticks[$]; // input
+  int unsigned p_deadline; // input
+  bit p_require_all; // input
+  bit [31:0] p_rose; // output
+  bit [31:0] p_fell; // output
+  bit [31:0] p_unknown_seen; // output
+  logic [31:0] p_levels; // output
+  int unsigned p_elapsed; // output
+  int unsigned p_status; // output
+  function new(string name="gpio_wait_pins_cmd");
+    super.new(name);
+  endfunction
+  virtual function void do_copy(uvm_object rhs);
+    gpio_wait_pins_cmd src;
+    if(!$cast(src,rhs) || src==null) `uvm_fatal("COPY","Unexpected service item")
+    super.do_copy(rhs);
+    p_rise_mask=src.p_rise_mask;
+    p_fall_mask=src.p_fall_mask;
+    p_level_mask=src.p_level_mask;
+    p_level_value=src.p_level_value;
+    p_defaults_ticks=src.p_defaults_ticks;
+    p_high_ticks=src.p_high_ticks;
+    p_low_ticks=src.p_low_ticks;
+    p_deadline=src.p_deadline;
+    p_require_all=src.p_require_all;
+    p_rose=src.p_rose;
+    p_fell=src.p_fell;
+    p_unknown_seen=src.p_unknown_seen;
+    p_levels=src.p_levels;
+    p_elapsed=src.p_elapsed;
+    p_status=src.p_status;
+  endfunction
+  virtual function bit do_compare(uvm_object rhs,uvm_comparer comparer);
+    gpio_wait_pins_cmd other;
+    if(!$cast(other,rhs) || other==null) return 0;
+    if(p_rise_mask!==other.p_rise_mask) return 0;
+    if(p_fall_mask!==other.p_fall_mask) return 0;
+    if(p_level_mask!==other.p_level_mask) return 0;
+    if(p_level_value!==other.p_level_value) return 0;
+    if(p_defaults_ticks!==other.p_defaults_ticks) return 0;
+    if(p_high_ticks!==other.p_high_ticks) return 0;
+    if(p_low_ticks!==other.p_low_ticks) return 0;
+    if(p_deadline!==other.p_deadline) return 0;
+    if(p_require_all!==other.p_require_all) return 0;
+    if(p_rose!==other.p_rose) return 0;
+    if(p_fell!==other.p_fell) return 0;
+    if(p_unknown_seen!==other.p_unknown_seen) return 0;
+    if(p_levels!==other.p_levels) return 0;
+    if(p_elapsed!==other.p_elapsed) return 0;
+    if(p_status!==other.p_status) return 0;
+    return super.do_compare(rhs,comparer);
+  endfunction
+  virtual task execute(virtual gpio_if bus);
+    bus.wait_pins(p_rise_mask,
+      p_fall_mask,
+      p_level_mask,
+      p_level_value,
+      p_defaults_ticks,
+      p_high_ticks,
+      p_low_ticks,
+      p_deadline,
+      p_require_all,
+      p_rose,
+      p_fell,
+      p_unknown_seen,
+      p_levels,
+      p_elapsed,
+      p_status);
+    status=p_status;
+  endtask
+endclass
+typedef gpio_service_seq #(gpio_wait_pins_cmd) gpio_wait_pins_seq;

@@ -58,3 +58,33 @@ task automatic wait_edges(input logic [31:0] rise_mask,fall_mask,
   end
   status=4;
 endtask
+
+
+// Each override queue is empty or contains 32 thresholds in pin order.
+task automatic wait_pins(input bit [31:0] rise_mask,fall_mask,level_mask,level_value,
+    input int unsigned defaults_ticks,high_ticks[$],low_ticks[$],deadline,
+    input bit require_all,output bit [31:0] rose,fell,unknown_seen,
+    output logic [31:0] levels,output int unsigned elapsed,status);
+  gpio_filter_pkg::pin_filter #(32) filter;
+  bit edge_ok,level_ok;
+  rose=0; fell=0; unknown_seen=0; levels='x; status=1; elapsed=0;
+  if(!defaults_ticks || !deadline || !(rise_mask|fall_mask|level_mask) ||
+     (high_ticks.size() && high_ticks.size()!=32) ||
+     (low_ticks.size() && low_ticks.size()!=32)) return;
+  filter=new(pin_in);
+  foreach(high_ticks[i]) filter.rise_ticks[i]=high_ticks[i];
+  foreach(low_ticks[i]) filter.fall_ticks[i]=low_ticks[i];
+  while(elapsed<deadline) begin
+    sample_edge(); elapsed++;
+    filter.sample(pin_in,defaults_ticks);
+    rose|=filter.rose & rise_mask;
+    fell|=filter.fell & fall_mask;
+    levels=filter.accepted; unknown_seen=filter.unknown_seen;
+    edge_ok=!(rise_mask|fall_mask) ||
+      (require_all?(rose==rise_mask && fell==fall_mask):(|(rose|fell)));
+    level_ok=(filter.qualified & level_mask)==level_mask &&
+      (levels & level_mask)===(level_value & level_mask);
+    if(edge_ok && level_ok) begin status=0; return; end
+  end
+  status=4;
+endtask

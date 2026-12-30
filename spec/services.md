@@ -28,3 +28,8 @@ Each service uses the existing active driver's hooks and watchdog. Configure all
 
 
 Runtime qualification remains deferred.
+
+
+## Independent pad qualification
+
+See [directional thresholds, combined triggers and passive observation](pin_filter.md).

@@ -36,7 +36,7 @@
   "advanced_modes": "Piecewise rail clamp integration",
   "combinations": "Edge-triggered RC integration and injected current steps",
   "peer_features": "Wide GPIO edge triggers with debounce and open drain",
-  "peer_constraints": "Supply a positive pad count. Stability applies to the sampled vector. Weak pulls use digital resolution.",
+  "peer_constraints": "Supply a positive pad count. Select vector stability or independent per-pin high and low thresholds. Weak pulls use digital resolution.",
   "decoder": "Resolved GPIO transition records",
   "decoder_config": "Edges are relative to the previous clock sample. The first record marks every bit changed.",
   "stimulus_classes": [
@@ -56,9 +56,10 @@
   "injection": "UNKNOWN_ENABLE",
   "service_sequences": [
     "gpio_wait_edges_seq",
-    "gpio_chain_seq"
+    "gpio_chain_seq",
+    "gpio_wait_pins_seq"
   ],
-  "monitor_extension": "Per-pin stability filtering",
+  "monitor_extension": "Directional debounce and wide gpio_pad_monitor with per-pin qualification",
   "responder_api": "reply_to",
   "responder_policy": "Triggered drive policy"
 }

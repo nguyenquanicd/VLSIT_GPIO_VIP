@@ -74,3 +74,8 @@ See [multi-step UVM operations](spec/services.md) for command fields and an exam
 N selects the pad count. Each packet uses low-to-high 32-bit slices. Use data for values and mask for output enables. Clear unused high bits in the last slice. Delay and drive duration remain measured in reference cycles.
 
 See [interface types and example](spec/typed_uvm.md).
+
+
+## Independent pad qualification
+
+See [directional thresholds, combined triggers and passive observation](spec/pin_filter.md).

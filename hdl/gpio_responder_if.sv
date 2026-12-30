@@ -5,6 +5,7 @@ package gpio_responder_pkg;
     longint unsigned ticket;
     int unsigned epoch;
     bit needs_reply;
+    logic [31:0] rose[$],fell[$],unknown_seen[$],qualified[$];
     bit [63:0] address;
     bit [31:0] id,meta,code;
     bit write;
@@ -42,11 +43,47 @@ interface gpio_responder_if #(parameter int N=32) (
     else if(!replies.try_get(p)) p=new();
   endtask
 
-  logic [N-1:0] value,oe;
+  bit [N-1:0] pull_up,pull_down,open_drain,trigger_mask,trigger_value;
+  logic [N-1:0] value='0,oe='0;
   bit [N-1:0] rise_mask,fall_mask;
   int unsigned stable_clocks=1;
+  bit independent_pins,require_all_edges;
+  int unsigned rise_ticks[N],fall_ticks[N];
+  typedef gpio_filter_pkg::pin_filter #(N) filter_t;
+  function automatic filter_t make_filter();
+    filter_t f;
+    f=new(pads);
+    f.rise_ticks=rise_ticks; f.fall_ticks=fall_ticks;
+    return f;
+  endfunction
+  function automatic packet pin_record(input filter_t f,input bit [N-1:0] up,down);
+    packet q;
+    q=new(); q.count=N;
+    for(int k=0;k<N;k+=32) begin
+      q.data.push_back(f.accepted>>k); q.side.push_back((up|down)>>k);
+      q.rose.push_back(up>>k); q.fell.push_back(down>>k);
+      q.unknown_seen.push_back(f.unknown_seen>>k);
+      q.qualified.push_back(f.qualified>>k);
+    end
+    return q;
+  endfunction
+  task automatic pin_trigger(output packet q);
+    filter_t f;
+    bit [N-1:0] up,down;
+    f=make_filter();
+    forever begin
+      @(posedge clk);
+      f.sample(pads,stable_clocks);
+      up|=f.rose & rise_mask; down|=f.fell & fall_mask;
+      if((f.qualified & trigger_mask)!=trigger_mask ||
+         (f.accepted & trigger_mask)!==(trigger_value & trigger_mask)) continue;
+      if(require_all_edges && (up!=rise_mask || down!=fall_mask)) continue;
+      if((rise_mask|fall_mask) && !(up|down)) continue;
+      if(!(rise_mask|fall_mask|trigger_mask) && !(&f.qualified)) continue;
+      q=pin_record(f,up,down); return;
+    end
+  endtask
   initial if(N<=0) $fatal(1,"Pad count");
-  bit [N-1:0] pull_up,pull_down,open_drain,trigger_mask,trigger_value;
   for(genvar i=0;i<N;i++) begin : pad
     assign pads[i]=oe[i]?value[i]:1'bz;
     assign (weak1,weak0) pads[i]=pull_up[i]?1'b1:1'bz;
@@ -61,20 +98,23 @@ interface gpio_responder_if #(parameter int N=32) (
     packet q,r;
     logic [N-1:0] previous,sample,edges;
     int unsigned stable;
-    previous=pads; stable=0; edges=0;
-    forever begin
-      @(posedge clk); sample=pads;
-      if(!stable) edges=(~previous & sample & rise_mask)|(previous & ~sample & fall_mask);
-      if((sample & trigger_mask)!==(trigger_value & trigger_mask) ||
-         ((rise_mask | fall_mask)!=0 && (|edges)!==1)) stable=0;
-      else if(!stable || sample===previous) stable++;
-      else stable=0;
-      previous=sample;
-      if(stable && stable>=stable_clocks) break;
-    end
-    q=new(); q.count=N;
-    for(int k=0;k<N;k+=32) begin
-      q.data.push_back(sample>>k); q.side.push_back(edges>>k);
+    if(independent_pins) pin_trigger(q);
+    else begin
+      previous=pads; stable=0; edges=0;
+      forever begin
+        @(posedge clk); sample=pads;
+        if(!stable) edges=(~previous & sample & rise_mask)|(previous & ~sample & fall_mask);
+        if((sample & trigger_mask)!==(trigger_value & trigger_mask) ||
+           ((rise_mask | fall_mask)!=0 && (|edges)!==1)) stable=0;
+        else if(!stable || sample===previous) stable++;
+        else stable=0;
+        previous=sample;
+        if(stable && stable>=stable_clocks) break;
+      end
+      q=new(); q.count=N;
+      for(int k=0;k<N;k+=32) begin
+        q.data.push_back(sample>>k); q.side.push_back(edges>>k);
+      end
     end
     request_reply(q,r);
     repeat(r.delay_cycles) @(posedge clk);

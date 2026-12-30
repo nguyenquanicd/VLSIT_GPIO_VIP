@@ -6,7 +6,7 @@ Instantiate gpio_responder_if #(N). Set rise_mask or fall_mask to arm edges. Eit
 
 ## Integration
 
-Supply a positive pad count. Stability applies to the sampled vector. Weak pulls use digital resolution.
+Supply a positive pad count. Select vector stability or independent per-pin high and low thresholds. Weak pulls use digital resolution.
 
 Use sim/gpio_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
@@ -19,3 +19,8 @@ See [combined transfers](combinations.md), [advanced modes](modes.md), [profile 
 ## Status
 
 Design reference — Project GPIO electrical abstraction. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Independent pad qualification
+
+See [directional thresholds, combined triggers and passive observation](pin_filter.md).
