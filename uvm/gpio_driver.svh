@@ -8,6 +8,7 @@ class gpio_driver extends uvm_driver #(gpio_item);
   virtual function void post_drive(gpio_item item);
   endfunction
   task run_phase(uvm_phase phase);
+    gpio_service_item service;
     bit done,reset_seen;
     cfg.vif.idle();
     forever begin
@@ -28,7 +29,8 @@ class gpio_driver extends uvm_driver #(gpio_item);
                 cfg.vif.oe='x;
                 cfg.vif.tick();
                 cfg.vif.idle();
-              end else if(req.extended_mode)
+              end else if($cast(service,req)) service.execute(cfg.vif);
+              else if(req.extended_mode)
                 cfg.vif.transfer_block(req.opt_enable, req.opt_open_drain, req.opt_hold_cycles, req.opt_stable_cycles, req.opt_rising, req.opt_falling,
                                        req.words,req.masks,req.responses,req.status);
               else cfg.vif.transfer(req.data, req.mask, req.cycles, req.result);

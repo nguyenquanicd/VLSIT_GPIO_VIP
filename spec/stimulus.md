@@ -39,3 +39,8 @@ Observed fields include enable, rising, falling, unknown. These are coverage def
 - [uvm/gpio_monitor.svh](../uvm/gpio_monitor.svh)
 - [uvm/gpio_vip_pkg.sv](../uvm/gpio_vip_pkg.sv)
 - [uvm/seq/gpio_library.svh](../uvm/seq/gpio_library.svh)
+
+
+## Sequenced operations
+
+See [multi-step UVM operations](services.md) for command fields and an example.

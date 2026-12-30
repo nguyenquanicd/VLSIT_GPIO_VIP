@@ -53,5 +53,9 @@
     "falling",
     "unknown"
   ],
-  "injection": "UNKNOWN_ENABLE"
+  "injection": "UNKNOWN_ENABLE",
+  "service_sequences": [
+    "gpio_wait_edges_seq",
+    "gpio_chain_seq"
+  ]
 }
