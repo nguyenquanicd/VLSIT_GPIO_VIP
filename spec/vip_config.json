@@ -38,5 +38,20 @@
   "peer_features": "Wide GPIO edge triggers with debounce and open drain",
   "peer_constraints": "Supply a positive pad count. Stability applies to the sampled vector. Weak pulls use digital resolution.",
   "decoder": "Resolved GPIO transition records",
-  "decoder_config": "Edges are relative to the previous clock sample. The first record marks every bit changed."
+  "decoder_config": "Edges are relative to the previous clock sample. The first record marks every bit changed.",
+  "stimulus_classes": [
+    "gpio_block_seq",
+    "gpio_drive_seq",
+    "gpio_open_drain_seq",
+    "gpio_sample_seq",
+    "gpio_debounce_seq",
+    "gpio_error_seq"
+  ],
+  "observed_coverpoints": [
+    "enable",
+    "rising",
+    "falling",
+    "unknown"
+  ],
+  "injection": "UNKNOWN_ENABLE"
 }

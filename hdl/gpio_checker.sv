@@ -10,4 +10,6 @@ interface gpio_checker(
     !$isunknown(oe)) else $error(gpio_chk_pkg::CHECK_ID);
   c_gpio_activity: cover property (@(posedge clk) disable iff (rst_n!==1'b1)
     1);
-endinterface
+  c_gpio_fault_condition: cover property (@(posedge clk) disable iff (rst_n!==1'b1)
+     (1));
+ endinterface

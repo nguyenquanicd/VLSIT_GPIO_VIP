@@ -22,7 +22,13 @@ class gpio_driver extends uvm_driver #(gpio_item);
           do cfg.vif.tick(); while(cfg.vif.rst_n!==1);
           fork
             begin
-              if(req.extended_mode)
+              if(req.inj!=gpio_item::NO_FAULT) begin
+                cfg.vif.idle();
+                req.exp_chk_id=gpio_chk_pkg::CHECK_ID;
+                cfg.vif.oe='x;
+                cfg.vif.tick();
+                cfg.vif.idle();
+              end else if(req.extended_mode)
                 cfg.vif.transfer_block(req.opt_enable, req.opt_open_drain, req.opt_hold_cycles, req.opt_stable_cycles, req.opt_rising, req.opt_falling,
                                        req.words,req.masks,req.responses,req.status);
               else cfg.vif.transfer(req.data, req.mask, req.cycles, req.result);

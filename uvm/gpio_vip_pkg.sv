@@ -9,5 +9,6 @@ package gpio_vip_pkg;
   `include "gpio_coverage.svh"
   `include "gpio_agent.svh"
   `include "gpio_seq.svh"
+  `include "gpio_library.svh"
   `include "gpio_responder.svh"
 endpackage
