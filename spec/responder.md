@@ -22,7 +22,7 @@ Program trigger_mask and trigger_value. Reply mask selects pins, count selects h
 
 ## Limits
 
-Use an update period shorter than the smallest pad time constant. Supply characterized values. No physical ESD rating is inferred. See [extension API](extensions.md) for details. No qualification results.
+Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -39,3 +39,8 @@ Use standalone interface tasks only with the corresponding driver quiescent, res
 ## Pad calibration, current injection, leakage and clamp response
 
 See the [profile API and configuration](profiles.md). Runtime qualification is deferred.
+
+
+## Piecewise rail clamp integration
+
+See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.

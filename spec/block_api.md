@@ -24,7 +24,7 @@ The initial single-role scope is extended below. This is an unqualified source e
 
 Digital resolved pulls, contention and event-driven pad replies. Wire both ends to a resolved net. Select pulls and trigger masks before serving.
 
-Use an update period shorter than the smallest pad time constant. Supply characterized values. No physical ESD rating is inferred. See [responder usage](responder.md).
+Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data. See [responder usage](responder.md).
 
 
 ## Extended profile
@@ -35,3 +35,8 @@ Use an update period shorter than the smallest pad time constant. Supply charact
 ## Pad calibration, current injection, leakage and clamp response
 
 See the [profile API and configuration](profiles.md). Runtime qualification is deferred.
+
+
+## Piecewise rail clamp integration
+
+See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.

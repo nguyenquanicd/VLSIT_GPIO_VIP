@@ -6,7 +6,7 @@ load_pad reads nine numbers in order, VDD in volts, capacitance in pF, A/B/pull 
 
 ## Integration
 
-Use an update period shorter than the smallest pad time constant. Supply characterized values. No physical ESD rating is inferred.
+Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data.
 
 Use sim/gpio_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
@@ -19,3 +19,8 @@ See [earlier extensions](extensions.md), [responder](responder.md) and [transfer
 ## Status
 
 Design reference — Project GPIO electrical abstraction. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Piecewise rail clamp integration
+
+See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.

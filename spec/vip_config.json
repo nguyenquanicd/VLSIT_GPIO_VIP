@@ -3,7 +3,7 @@
   "tag": "gpio",
   "protocol": "GPIO",
   "scope": "Masked vectors, per-pin open drain, hold intervals, stable input filtering, rising and falling event masks",
-  "deferred": "Use an update period shorter than the smallest pad time constant. Supply characterized values. No physical ESD rating is inferred.",
+  "deferred": "Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data.",
   "outputs": {
     "out_data": 32,
     "oe": 32
@@ -32,5 +32,6 @@
   "responder": "Resolved bidirectional pads with weak pulls, open drain and timed input-triggered responses",
   "role_extension": "Digital resolved pulls, contention and event-driven pad replies",
   "extensions": "Dual-driver real-number pad voltage and contention model",
-  "profile": "Pad calibration, current injection, leakage and clamp response"
+  "profile": "Pad calibration, current injection, leakage and clamp response",
+  "advanced_modes": "Piecewise rail clamp integration"
 }

@@ -20,3 +20,8 @@ Dual-driver real-number pad voltage and contention model. See [integration notes
 ## Pad calibration, current injection, leakage and clamp response
 
 See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.
+
+
+## Piecewise rail clamp integration
+
+See the [advanced mode API and configuration](spec/modes.md). Runtime qualification is deferred.

@@ -32,19 +32,42 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
       total=ga+gb+gu+gd;
       contention[i]=enable_a[i] && enable_b[i] && drive_a[i]!=drive_b[i];
       begin
-        real current,limit_v;
-        current=injection_a[i]-leakage_a[i];
-        clamp_a[i]=0;
-        if(clamp_ohm>0 && (voltage[i]>vdd+knee_v || voltage[i]<-knee_v)) begin
-          limit_v=voltage[i]<0?-knee_v:vdd+knee_v;
-          clamp_a[i]=(voltage[i]-limit_v)/clamp_ohm;
-          total+=1.0/clamp_ohm;
-          current+=limit_v/clamp_ohm;
+        real current,remaining,g,bias,limit_v,after_v,span;
+        current=injection_a[i]-leakage_a[i]+vdd*(ga*drive_a[i]+gb*drive_b[i]+gu);
+        remaining=dt;
+        // With constant sources a monotone trajectory crosses at most two knees.
+        repeat(3) if(remaining>0) begin
+          g=total; bias=current; limit_v=0;
+          if(clamp_ohm>0) begin
+            if(voltage[i]>vdd+knee_v || (voltage[i]==vdd+knee_v && current>g*voltage[i]))
+              limit_v=vdd+knee_v;
+            else if(voltage[i]<-knee_v || (voltage[i]==-knee_v && current<g*voltage[i]))
+              limit_v=-knee_v;
+            if(voltage[i]>vdd+knee_v || voltage[i]<-knee_v ||
+               (voltage[i]==vdd+knee_v && current>g*voltage[i]) ||
+               (voltage[i]==-knee_v && current<g*voltage[i])) begin
+              g+=1.0/clamp_ohm; bias+=limit_v/clamp_ohm;
+            end
+          end
+          if(g>0) begin
+            steady=bias/g;
+            after_v=steady+(voltage[i]-steady)*$exp(-1000.0*remaining*g/cap_pf);
+          end else after_v=voltage[i]+1000.0*remaining*bias/cap_pf;
+          span=remaining;
+          if(clamp_ohm>0) for(int j=0;j<2;j++) begin
+            real boundary,cross_ns;
+            boundary=j?vdd+knee_v:-knee_v;
+            if((after_v-boundary)*(voltage[i]-boundary)<0) begin
+              if(g>0) cross_ns=-$ln((boundary-steady)/(voltage[i]-steady))*cap_pf/(1000.0*g);
+              else cross_ns=(boundary-voltage[i])*cap_pf/(1000.0*bias);
+              if(cross_ns<span) begin span=cross_ns; limit_v=boundary; end
+            end
+          end
+          voltage[i]=span<remaining?limit_v:after_v; remaining-=span;
         end
-        if(total>0) begin
-          steady=(current+vdd*(ga*drive_a[i]+gb*drive_b[i]+gu))/total;
-          voltage[i]=steady+(voltage[i]-steady)*$exp(-1000.0*dt*total/cap_pf);
-        end else voltage[i]+=1000.0*dt*current/cap_pf;
+        clamp_a[i]=0;
+        if(clamp_ohm>0 && voltage[i]>vdd+knee_v) clamp_a[i]=(voltage[i]-vdd-knee_v)/clamp_ohm;
+        if(clamp_ohm>0 && voltage[i]<-knee_v) clamp_a[i]=(voltage[i]+knee_v)/clamp_ohm;
       end
       current_a[i]=(vdd*drive_a[i]-voltage[i])*ga;
       current_b[i]=(vdd*drive_b[i]-voltage[i])*gb;

@@ -26,7 +26,7 @@ Resolved bidirectional pads with weak pulls, open drain and timed input-triggere
 
 Wire both ends to a resolved net. Select pulls and trigger masks before serving.
 
-**Current limits** — Use an update period shorter than the smallest pad time constant. Supply characterized values. No physical ESD rating is inferred.
+**Current limits** — Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data.
 
 
 ## Extended profile
@@ -37,3 +37,8 @@ Wire both ends to a resolved net. Select pulls and trigger masks before serving.
 ## Pad calibration, current injection, leakage and clamp response
 
 See the [profile API and configuration](spec/profiles.md). Runtime qualification is deferred.
+
+
+## Piecewise rail clamp integration
+
+See the [advanced mode API and configuration](spec/modes.md). Runtime qualification is deferred.
