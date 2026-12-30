@@ -33,3 +33,8 @@ See [target behavior](peer_modes.md), [combined transfers](combinations.md), [ad
 ## Status
 
 Design reference — Project GPIO electrical abstraction. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.
+
+
+## Per-pin stability filtering
+
+Set monitor_stable_ticks above one to require consecutive equal input samples per pin before publishing a change. A value of one preserves raw timing. Unknown input states are reported immediately and restart qualification. Output drive and enable changes remain visible. The raw samples port is unchanged.

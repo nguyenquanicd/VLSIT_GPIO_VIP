@@ -50,3 +50,10 @@ See [sequence classes and monitor coverage](spec/stimulus.md). Runtime qualifica
 ## Sequenced operations
 
 See [multi-step UVM operations](spec/services.md) for command fields and an example.
+
+
+## Per-pin stability filtering
+
+Set monitor_stable_ticks above one to require consecutive equal input samples per pin before publishing a change. A value of one preserves raw timing. Unknown input states are reported immediately and restart qualification. Output drive and enable changes remain visible. The raw samples port is unchanged.
+
+Runtime qualification remains deferred.

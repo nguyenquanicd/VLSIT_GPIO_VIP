@@ -163,26 +163,41 @@ class gpio_monitor extends uvm_monitor;
   endtask
 
   gpio_sample previous;
+  int unsigned streak[32];
+  logic [31:0] candidate;
   function void flush_decoder();
-    previous=null;
+    previous=null; candidate=0; foreach(streak[k]) streak[k]=0;
   endfunction
 
   function void decode_step(gpio_sample p);
 
     transfer_t item;
-    if(previous==null || p.pin_in!==previous.pin_in || p.oe!==previous.oe ||
+    logic [31:0] sampled;
+    sampled=p.pin_in;
+    if(previous!=null && cfg.monitor_stable_ticks>1) begin
+      foreach(streak[k]) begin
+        if($isunknown(p.pin_in[k]) || p.pin_in[k]===previous.pin_in[k]) streak[k]=0;
+        else begin
+          if(!streak[k] || candidate[k]!==p.pin_in[k]) begin
+            streak[k]=1; candidate[k]=p.pin_in[k];
+          end else streak[k]++;
+          if(streak[k]<cfg.monitor_stable_ticks) sampled[k]=previous.pin_in[k];
+        end
+      end
+    end
+    if(previous==null || sampled!==previous.pin_in || p.oe!==previous.oe ||
        p.out_data!==previous.out_data) begin
       item=begin_transfer("transition");
-      item.words.push_back(p.pin_in); item.drive=p.out_data; item.enable=p.oe;
+      item.words.push_back(sampled); item.drive=p.out_data; item.enable=p.oe;
       for(int k=0;k<32;k++) begin
-        item.unknown[k]=$isunknown(p.pin_in[k]);
-        item.changed[k]=previous==null || previous.pin_in[k]!==p.pin_in[k];
-        item.rising[k]=previous!=null && previous.pin_in[k]===0 && p.pin_in[k]===1;
-        item.falling[k]=previous!=null && previous.pin_in[k]===1 && p.pin_in[k]===0;
+        item.unknown[k]=$isunknown(sampled[k]);
+        item.changed[k]=previous==null || previous.pin_in[k]!==sampled[k];
+        item.rising[k]=previous!=null && previous.pin_in[k]===0 && sampled[k]===1;
+        item.falling[k]=previous!=null && previous.pin_in[k]===1 && sampled[k]===0;
       end
       publish(item);
     end
     if(previous==null) previous=new("history");
-    previous.pin_in=p.pin_in; previous.oe=p.oe; previous.out_data=p.out_data;
+    previous.pin_in=sampled; previous.oe=p.oe; previous.out_data=p.out_data;
   endfunction
 endclass

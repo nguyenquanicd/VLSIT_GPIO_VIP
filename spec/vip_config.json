@@ -57,5 +57,6 @@
   "service_sequences": [
     "gpio_wait_edges_seq",
     "gpio_chain_seq"
-  ]
+  ],
+  "monitor_extension": "Per-pin stability filtering"
 }
