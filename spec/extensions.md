@@ -6,7 +6,7 @@ gpio_analog_if accepts two drivers and weak pulls per pad. Configure vdd, ra, rb
 
 ## Integration limits
 
-Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data.
+Use characterized pad parameters. Sampled voltages and clamp current cannot establish physical ESD tolerance.
 
 Use the updated sim/gpio_vip.f from the repository root with UVM compiled first. Additional standalone interfaces and modules require explicit instantiation. The default UVM agent does not automatically enable them. Run standalone tasks only while their pins have no other active driver. Provide external reset and timeout handling.
 
@@ -30,3 +30,8 @@ See the [profile API and configuration](profiles.md). Runtime qualification is d
 ## Piecewise rail clamp integration
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## Edge-triggered RC integration and injected current steps
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

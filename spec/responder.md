@@ -22,7 +22,7 @@ Program trigger_mask and trigger_value. Reply mask selects pins, count selects h
 
 ## Limits
 
-Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data. See [extension API](extensions.md) for details. No qualification results.
+Use characterized pad parameters. Sampled voltages and clamp current cannot establish physical ESD tolerance. See [extension API](extensions.md) for details. No qualification results.
 
 ## Companion API
 
@@ -44,3 +44,8 @@ See the [profile API and configuration](profiles.md). Runtime qualification is d
 ## Piecewise rail clamp integration
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## Edge-triggered RC integration and injected current steps
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

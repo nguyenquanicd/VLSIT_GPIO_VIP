@@ -24,7 +24,7 @@ The initial single-role scope is extended below. This is an unqualified source e
 
 Digital resolved pulls, contention and event-driven pad replies. Wire both ends to a resolved net. Select pulls and trigger masks before serving.
 
-Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data. See [responder usage](responder.md).
+Use characterized pad parameters. Sampled voltages and clamp current cannot establish physical ESD tolerance. See [responder usage](responder.md).
 
 
 ## Extended profile
@@ -40,3 +40,8 @@ See the [profile API and configuration](profiles.md). Runtime qualification is d
 ## Piecewise rail clamp integration
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## Edge-triggered RC integration and injected current steps
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

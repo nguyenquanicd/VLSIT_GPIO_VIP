@@ -25,3 +25,8 @@ See the [profile API and configuration](spec/profiles.md). Runtime qualification
 ## Piecewise rail clamp integration
 
 See the [advanced mode API and configuration](spec/modes.md). Runtime qualification is deferred.
+
+
+## Edge-triggered RC integration and injected current steps
+
+See the [combined mode API](spec/combinations.md). Runtime qualification is deferred.

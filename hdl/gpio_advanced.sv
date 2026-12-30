@@ -22,18 +22,31 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
     return 1;
   endfunction
   realtime previous=0;
-  always @(posedge ref_clk) begin
+  // For event-driven integration, also sample on every digital input change.
+  bit track_edges=0,have_sample;
+  logic [N-1:0] held_a,held_b,held_ea,held_eb,held_up,held_down;
+  real held_inj[N],held_leak[N];
+  event update_current;
+  task automatic step_pad();
+    logic [N-1:0] a,b,ea,eb,pu,pd;
+    bit use_previous;
     real ga,gb,gu,gd,total,steady,dt;
+    use_previous=track_edges && have_sample;
+    a=use_previous?held_a:drive_a; b=use_previous?held_b:drive_b;
+    ea=use_previous?held_ea:enable_a; eb=use_previous?held_eb:enable_b;
+    pu=use_previous?held_up:pull_high; pd=use_previous?held_down:pull_low;
     dt=$realtime-previous; previous=$realtime;
     if(ra<=0 || rb<=0 || rpull<=0 || cap_pf<=0 || vdd<=0) $fatal(1,"Invalid pad model");
     for(int i=0;i<N;i++) begin
-      ga=enable_a[i]?1.0/ra:0.0; gb=enable_b[i]?1.0/rb:0.0;
-      gu=pull_high[i]?1.0/rpull:0.0; gd=pull_low[i]?1.0/rpull:0.0;
+      ga=ea[i]?1.0/ra:0.0; gb=eb[i]?1.0/rb:0.0;
+      gu=pu[i]?1.0/rpull:0.0; gd=pd[i]?1.0/rpull:0.0;
       total=ga+gb+gu+gd;
       contention[i]=enable_a[i] && enable_b[i] && drive_a[i]!=drive_b[i];
       begin
         real current,remaining,g,bias,limit_v,after_v,span;
-        current=injection_a[i]-leakage_a[i]+vdd*(ga*drive_a[i]+gb*drive_b[i]+gu);
+        current=(use_previous?held_inj[i]-held_leak[i]:injection_a[i]-leakage_a[i])
+               +vdd*(ga*a[i]+gb*b[i]+gu);
+        held_inj[i]=injection_a[i]; held_leak[i]=leakage_a[i];
         remaining=dt;
         // With constant sources a monotone trajectory crosses at most two knees.
         repeat(3) if(remaining>0) begin
@@ -69,9 +82,19 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
         if(clamp_ohm>0 && voltage[i]>vdd+knee_v) clamp_a[i]=(voltage[i]-vdd-knee_v)/clamp_ohm;
         if(clamp_ohm>0 && voltage[i]<-knee_v) clamp_a[i]=(voltage[i]+knee_v)/clamp_ohm;
       end
-      current_a[i]=(vdd*drive_a[i]-voltage[i])*ga;
-      current_b[i]=(vdd*drive_b[i]-voltage[i])*gb;
+      current_a[i]=enable_a[i]?(vdd*drive_a[i]-voltage[i])/ra:0;
+      current_b[i]=enable_b[i]?(vdd*drive_b[i]-voltage[i])/rb:0;
       sampled[i]=voltage[i]<low_ratio*vdd?1'b0:(voltage[i]>high_ratio*vdd?1'b1:1'bx);
     end
-  end
+    held_a=drive_a; held_b=drive_b; held_ea=enable_a; held_eb=enable_b;
+    held_up=pull_high; held_down=pull_low; have_sample=1;
+  endtask
+  always @(posedge ref_clk) step_pad();
+  always @(drive_a or drive_b or enable_a or enable_b or pull_high or pull_low
+           or update_current or track_edges) if(track_edges) step_pad();
+  function automatic void set_current(int pad,real injected,leakage);
+    if(pad<0 || pad>=N) $fatal(1,"GPIO pad");
+    injection_a[pad]=injected; leakage_a[pad]=leakage;
+    ->update_current;
+  endfunction
 endinterface

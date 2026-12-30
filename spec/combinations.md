@@ -1,0 +1,21 @@
+# GPIO · Edge-triggered RC integration and injected current steps
+
+## Usage
+
+Enable track_edges before stimulus. Drive and pull transitions integrate the preceding interval using held inputs. Use set_current(pad,injected,leakage) to schedule an immediate current change. ref_clk still samples the trajectory between changes. Keep the static calibration fixed during a run.
+
+## Integration
+
+Use characterized pad parameters. Sampled voltages and clamp current cannot establish physical ESD tolerance.
+
+Use sim/gpio_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
+
+## Implementation
+
+- [hdl/gpio_advanced.sv](../hdl/gpio_advanced.sv)
+
+See [advanced modes](modes.md), [profile API](profiles.md), [earlier extensions](extensions.md), [responder](responder.md) and [transfer tasks](block_api.md).
+
+## Status
+
+Design reference — Project GPIO electrical abstraction. Runtime qualification is NOT_RUN. Stimulus policies cannot serve as independent RTL DUTs.

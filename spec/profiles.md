@@ -6,7 +6,7 @@ load_pad reads nine numbers in order, VDD in volts, capacitance in pF, A/B/pull 
 
 ## Integration
 
-Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data.
+Use characterized pad parameters. Sampled voltages and clamp current cannot establish physical ESD tolerance.
 
 Use sim/gpio_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
@@ -24,3 +24,8 @@ Design reference — Project GPIO electrical abstraction. Runtime qualification 
 ## Piecewise rail clamp integration
 
 See the [advanced mode API and configuration](modes.md). Runtime qualification is deferred.
+
+
+## Edge-triggered RC integration and injected current steps
+
+See the [combined mode API](combinations.md). Runtime qualification is deferred.

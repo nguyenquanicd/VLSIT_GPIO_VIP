@@ -3,7 +3,7 @@
   "tag": "gpio",
   "protocol": "GPIO",
   "scope": "Masked vectors, per-pin open drain, hold intervals, stable input filtering, rising and falling event masks",
-  "deferred": "Inputs are piecewise constant over each update interval. Align the sample clock to stimulus changes. Physical ESD tolerance requires device data.",
+  "deferred": "Use characterized pad parameters. Sampled voltages and clamp current cannot establish physical ESD tolerance.",
   "outputs": {
     "out_data": 32,
     "oe": 32
@@ -33,5 +33,6 @@
   "role_extension": "Digital resolved pulls, contention and event-driven pad replies",
   "extensions": "Dual-driver real-number pad voltage and contention model",
   "profile": "Pad calibration, current injection, leakage and clamp response",
-  "advanced_modes": "Piecewise rail clamp integration"
+  "advanced_modes": "Piecewise rail clamp integration",
+  "combinations": "Edge-triggered RC integration and injected current steps"
 }
