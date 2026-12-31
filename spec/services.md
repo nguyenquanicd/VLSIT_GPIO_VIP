@@ -37,3 +37,7 @@ See [directional thresholds, combined triggers and passive observation](pin_filt
 ## Concurrent responses
 
 See [continuous group filtering and parallel pulses](parallel.md) for pin ownership, timing and readback mismatches.
+
+## Multi-phase replies
+
+See [multi-phase GPIO responses](phases.md) for staggered output timing, release checks and per-phase outcomes.

@@ -61,5 +61,6 @@
   ],
   "monitor_extension": "Directional debounce and wide gpio_pad_monitor with per-pin qualification",
   "responder_api": "reply_to",
-  "responder_policy": "Triggered drive policy"
+  "responder_policy": "Triggered drive policy",
+  "phased_replies": "Serial and parallel multi-phase drive, release, pad checks and per-phase mismatch records"
 }

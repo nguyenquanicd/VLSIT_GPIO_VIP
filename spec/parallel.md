@@ -48,3 +48,7 @@ Two stable rising edges on pins 0 and 1 request eight-clock pulses on pin 32 and
 * A known reply reserves every masked pin, including an open-drain release. Among available replies the older capture has priority over overlapping newer ones, including during its delay. Active pulses finish without preemption. Disjoint jobs can pass waiting jobs. An X/Z mask within the pad width yields INVALID_MASK and increments invalid_masks. Missing mask words select all pins in the word. Provide explicit masks.
 * Enable report_outcomes to obtain answer_cycle, start_cycle, end_cycle and blocked_cycles. The first three count rising samples at the corresponding falling edges. blocked_cycles counts eligible cycles lost to overlap or concurrency limits. reserved records mask bits, enabled records effective drive enables and mismatch latches any rising sample where a definitely enabled pad was unknown or differed from the intended drive. A mismatch alone does not establish its electrical cause.
 * Reset releases pads and discards pending work. Serial behavior and deadlines remain as described in [continuous capture](continuous.md). Runtime qualification is pending.
+
+## Multi-phase replies
+
+See [multi-phase GPIO responses](phases.md) for staggered output timing, release checks and per-phase outcomes.

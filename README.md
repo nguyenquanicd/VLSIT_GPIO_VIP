@@ -87,3 +87,7 @@ See [trigger queue, reply deadlines and event outcomes](spec/continuous.md).
 ## Concurrent responses
 
 See [continuous group filtering and parallel pulses](spec/parallel.md) for pin ownership, timing and readback mismatches.
+
+## Multi-phase replies
+
+See [multi-phase GPIO responses](spec/phases.md) for staggered output timing, release checks and per-phase outcomes.
