@@ -30,3 +30,7 @@ The example drives pin 0 low and then high. Pins 32 and 33 must each rise and re
 
 
 Runtime qualification remains NOT_RUN.
+
+## Per-pin handshake stability
+
+See [Qualify GPIO handshake phases with per pin stability thresholds](handshake_thresholds.md). Runtime qualification remains NOT_RUN.

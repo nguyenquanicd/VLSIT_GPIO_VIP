@@ -210,6 +210,7 @@ class gpio_pin_program_cmd extends gpio_service_item;
   int unsigned p_ticks[$]; // input
   logic [31:0] p_edges[$];
   bit p_latch[$];
+  int unsigned p_pin_stable[$];
   int unsigned p_stable[$]; // input
   int unsigned p_budget; // input
   bit p_release_last=1; // input
@@ -234,6 +235,7 @@ class gpio_pin_program_cmd extends gpio_service_item;
     p_expected=src.p_expected;
     p_ticks=src.p_ticks;
     p_edges=src.p_edges; p_latch=src.p_latch;
+    p_pin_stable=src.p_pin_stable;
     p_stable=src.p_stable;
     p_budget=src.p_budget;
     p_release_last=src.p_release_last;
@@ -254,7 +256,8 @@ class gpio_pin_program_cmd extends gpio_service_item;
     if(p_watch!==other.p_watch) return 0;
     if(p_expected!==other.p_expected) return 0;
     if(p_ticks!==other.p_ticks) return 0;
-    if(p_edges!==other.p_edges || p_latch!==other.p_latch) return 0;
+    if(p_edges!==other.p_edges || p_latch!==other.p_latch ||
+       p_pin_stable!==other.p_pin_stable) return 0;
     if(p_stable!==other.p_stable) return 0;
     if(p_budget!==other.p_budget) return 0;
     if(p_release_last!==other.p_release_last) return 0;
@@ -283,7 +286,7 @@ class gpio_pin_program_cmd extends gpio_service_item;
       p_durations,
       p_completed,
       p_elapsed,
-      p_status,p_edges,p_latch);
+      p_status,p_edges,p_latch,p_pin_stable);
     status=p_status;
   endtask
 endclass
@@ -324,7 +327,7 @@ class gpio_phase_driver #(int N=32) extends uvm_driver #(gpio_item);
                       item.p_durations,
                       item.p_completed,
                       item.p_elapsed,
-                      item.p_status,item.p_edges,item.p_latch);
+                      item.p_status,item.p_edges,item.p_latch,item.p_pin_stable);
       item.status=item.p_status;
       item.aborted=item.status==6;
       case(item.status)

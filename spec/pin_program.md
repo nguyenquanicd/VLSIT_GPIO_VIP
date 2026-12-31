@@ -43,3 +43,7 @@ p_samples and p_differences give the last resolved vector and outstanding watch 
 p_status is 0 for completion, 1 for invalid input, 4 for a phase or global deadline and 6 for reset. The dedicated agent reports deadline expiry as TIMEOUT. The original agent also has an outer watchdog and reset policy. Inspect its completion before using command outputs. Provide a running reference clock.
 
 Runtime qualification remains NOT_RUN.
+
+## Per-pin handshake stability
+
+See [Qualify GPIO handshake phases with per pin stability thresholds](handshake_thresholds.md). Runtime qualification remains NOT_RUN.

@@ -4,7 +4,8 @@ task automatic pin_program(input logic [31:0] drives[$],masks[$],drain[$],watch[
     input int unsigned ticks[$],stable[$],budget,input bit release_last,
     output logic [31:0] samples[$],differences[$],drive_faults[$],
     output int unsigned durations[$],completed,elapsed,status,
-    input logic [31:0] edges[$]={},input bit latch[$]={});
+    input logic [31:0] edges[$]={},input bit latch[$]={},
+    input int unsigned pin_stable[$]={});
   localparam int W=($bits(pin_in)+31)/32;
   bit done;
   status=1; completed=0; elapsed=0;
@@ -13,6 +14,7 @@ task automatic pin_program(input logic [31:0] drives[$],masks[$],drain[$],watch[
      64'(ticks.size())*W!=drives.size() || masks.size()!=drives.size() ||
      (drain.size() && drain.size()!=W && drain.size()!=drives.size()) ||
      (edges.size() && edges.size()!=drives.size()) ||
+     (pin_stable.size() && pin_stable.size()!=64'(ticks.size())*$bits(pin_in)) ||
      (latch.size() && latch.size()!=ticks.size()) || watch.size()!=drives.size() ||
      expected.size()!=watch.size()) return;
   foreach(ticks[i]) begin
@@ -27,6 +29,11 @@ task automatic pin_program(input logic [31:0] drives[$],masks[$],drain[$],watch[
          (drain.size() && $isunknown(drain[drain.size()==W?k/32:w][b]))) return;
       if(edges.size() && ($isunknown(edges[w][b]) ||
          (edges[w][b] && (!watch[w][b] || $isunknown(expected[w][b]))))) return;
+      if(pin_stable.size()) begin
+        int unsigned override_ticks;
+        override_ticks=pin_stable[i*$bits(pin_in)+k];
+        if(override_ticks && (!watch[w][b] || override_ticks>ticks[i])) return;
+      end
       selected|=watch[w][b];
     end
     if(selected!=(stable[i]!=0)) return;
@@ -38,7 +45,7 @@ task automatic pin_program(input logic [31:0] drives[$],masks[$],drain[$],watch[
       begin
         tick();
         foreach(ticks[i]) begin
-          int unsigned streak,held[$bits(pin_in)];
+          int unsigned streak,held[$bits(pin_in)],required[$bits(pin_in)];
           bit armed[$bits(pin_in)],qualified[$bits(pin_in)],sticky;
           logic [$bits(pin_in)-1:0] prior,next_value,next_oe;
           sticky=latch.size() && latch[i];
@@ -48,6 +55,9 @@ task automatic pin_program(input logic [31:0] drives[$],masks[$],drain[$],watch[
             int w,b;
             w=i*W+k/32; b=k%32;
             held[k]=0; qualified[k]=0;
+            required[k]=stable[i];
+            if(pin_stable.size() && pin_stable[i*$bits(pin_in)+k])
+              required[k]=pin_stable[i*$bits(pin_in)+k];
             armed[k]=!edges.size() || !edges[w][b];
             next_value[k]=drives[w][b];
             next_oe[k]=masks[w][b] && !(drain.size() && drain[drain.size()==W?k/32:w][b] && next_value[k]);
@@ -70,17 +80,17 @@ task automatic pin_program(input logic [31:0] drives[$],masks[$],drain[$],watch[
               end
               prior[k]=pin_in[k];
               differences[w][b]=watch[w][b] && (!armed[k] || pin_in[k]!==expected[w][b]);
-              if(sticky && watch[w][b]) begin
+              if((sticky || pin_stable.size()) && watch[w][b]) begin
                 if(differences[w][b]) held[k]=0;
-                else if(held[k]<stable[i]) held[k]++;
-                if(held[k]>=stable[i]) qualified[k]=1;
+                else if(held[k]<required[k]) held[k]++;
+                if(!sticky || held[k]>=required[k]) qualified[k]=held[k]>=required[k];
                 differences[w][b]=!qualified[k];
               end
               if(differences[w][b]) matched=0;
               if(next_oe[k] && pin_in[k]!==next_value[k]) drive_faults[w][b]=1;
             end
             if(!matched) streak=0;
-            else if(sticky) streak=stable[i];
+            else if(sticky || pin_stable.size()) streak=stable[i];
             else streak++;
             if((stable[i] && streak>=stable[i]) || elapsed==budget) break;
           end
