@@ -198,3 +198,160 @@ class gpio_wait_pins_cmd extends gpio_service_item;
   endtask
 endclass
 typedef gpio_service_seq #(gpio_wait_pins_cmd) gpio_wait_pins_seq;
+
+
+class gpio_pin_program_cmd extends gpio_service_item;
+  `uvm_object_utils(gpio_pin_program_cmd)
+  logic [31:0] p_drives[$]; // input
+  logic [31:0] p_masks[$]; // input
+  logic [31:0] p_drain[$]; // input
+  logic [31:0] p_watch[$]; // input
+  logic [31:0] p_expected[$]; // input
+  int unsigned p_ticks[$]; // input
+  int unsigned p_stable[$]; // input
+  int unsigned p_budget; // input
+  bit p_release_last=1; // input
+  logic [31:0] p_samples[$]; // output
+  logic [31:0] p_differences[$]; // output
+  logic [31:0] p_drive_faults[$]; // output
+  int unsigned p_durations[$]; // output
+  int unsigned p_completed; // output
+  int unsigned p_elapsed; // output
+  int unsigned p_status; // output
+  function new(string name="gpio_pin_program_cmd");
+    super.new(name);
+  endfunction
+  virtual function void do_copy(uvm_object rhs);
+    gpio_pin_program_cmd src;
+    if(!$cast(src,rhs) || src==null) `uvm_fatal("COPY","Unexpected service item")
+    super.do_copy(rhs);
+    p_drives=src.p_drives;
+    p_masks=src.p_masks;
+    p_drain=src.p_drain;
+    p_watch=src.p_watch;
+    p_expected=src.p_expected;
+    p_ticks=src.p_ticks;
+    p_stable=src.p_stable;
+    p_budget=src.p_budget;
+    p_release_last=src.p_release_last;
+    p_samples=src.p_samples;
+    p_differences=src.p_differences;
+    p_drive_faults=src.p_drive_faults;
+    p_durations=src.p_durations;
+    p_completed=src.p_completed;
+    p_elapsed=src.p_elapsed;
+    p_status=src.p_status;
+  endfunction
+  virtual function bit do_compare(uvm_object rhs,uvm_comparer comparer);
+    gpio_pin_program_cmd other;
+    if(!$cast(other,rhs) || other==null) return 0;
+    if(p_drives!==other.p_drives) return 0;
+    if(p_masks!==other.p_masks) return 0;
+    if(p_drain!==other.p_drain) return 0;
+    if(p_watch!==other.p_watch) return 0;
+    if(p_expected!==other.p_expected) return 0;
+    if(p_ticks!==other.p_ticks) return 0;
+    if(p_stable!==other.p_stable) return 0;
+    if(p_budget!==other.p_budget) return 0;
+    if(p_release_last!==other.p_release_last) return 0;
+    if(p_samples!==other.p_samples) return 0;
+    if(p_differences!==other.p_differences) return 0;
+    if(p_drive_faults!==other.p_drive_faults) return 0;
+    if(p_durations!==other.p_durations) return 0;
+    if(p_completed!==other.p_completed) return 0;
+    if(p_elapsed!==other.p_elapsed) return 0;
+    if(p_status!==other.p_status) return 0;
+    return super.do_compare(rhs,comparer);
+  endfunction
+  virtual task execute(virtual gpio_if bus);
+    bus.pin_program(p_drives,
+      p_masks,
+      p_drain,
+      p_watch,
+      p_expected,
+      p_ticks,
+      p_stable,
+      p_budget,
+      p_release_last,
+      p_samples,
+      p_differences,
+      p_drive_faults,
+      p_durations,
+      p_completed,
+      p_elapsed,
+      p_status);
+    status=p_status;
+  endtask
+endclass
+typedef gpio_service_seq #(gpio_pin_program_cmd) gpio_pin_program_seq;
+
+class gpio_phase_driver #(int N=32) extends uvm_driver #(gpio_item);
+  typedef gpio_phase_driver #(N) self_t;
+  typedef virtual gpio_phase_if #(N) vif_t;
+  `uvm_component_param_utils(self_t)
+  vif_t bus;
+  function new(string name,uvm_component parent);
+    super.new(name,parent);
+  endfunction
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    if(!uvm_config_db #(vif_t)::get(this,"","vif",bus))
+      `uvm_fatal("VIF","Missing gpio_phase_if")
+  endfunction
+  task run_phase(uvm_phase phase);
+    gpio_pin_program_cmd item;
+    bus.idle();
+    forever begin
+      seq_item_port.get_next_item(req);
+      if(!$cast(item,req)) `uvm_fatal("TYPE","Expected gpio_pin_program_cmd")
+      item.started=$time;
+      bus.pin_program(item.p_drives,
+                      item.p_masks,
+                      item.p_drain,
+                      item.p_watch,
+                      item.p_expected,
+                      item.p_ticks,
+                      item.p_stable,
+                      item.p_budget,
+                      item.p_release_last,
+                      item.p_samples,
+                      item.p_differences,
+                      item.p_drive_faults,
+                      item.p_durations,
+                      item.p_completed,
+                      item.p_elapsed,
+                      item.p_status);
+      item.status=item.p_status;
+      item.aborted=item.status==6;
+      case(item.status)
+        0: item.completion=gpio_item::OK;
+        4: item.completion=gpio_item::TIMEOUT;
+        6: item.completion=gpio_item::ABORTED_BY_RESET;
+        default: item.completion=gpio_item::ERROR;
+      endcase
+      item.finished=$time;
+      seq_item_port.item_done();
+    end
+  endtask
+endclass
+
+class gpio_phase_agent #(int N=32) extends uvm_agent;
+  typedef gpio_phase_agent #(N) self_t;
+  `uvm_component_param_utils(self_t)
+  uvm_sequencer #(gpio_item) sequencer;
+  gpio_phase_driver #(N) driver;
+  function new(string name,uvm_component parent);
+    super.new(name,parent);
+  endfunction
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    if(get_is_active()==UVM_ACTIVE) begin
+      sequencer=uvm_sequencer#(gpio_item)::type_id::create("sequencer",this);
+      driver=gpio_phase_driver#(N)::type_id::create("driver",this);
+    end
+  endfunction
+  function void connect_phase(uvm_phase phase);
+    super.connect_phase(phase);
+    if(driver!=null) driver.seq_item_port.connect(sequencer.seq_item_export);
+  endfunction
+endclass

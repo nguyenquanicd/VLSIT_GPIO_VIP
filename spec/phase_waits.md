@@ -43,3 +43,7 @@ Set report_outcomes. PHASE_TIMEOUT identifies a failed pad wait. EXPIRED identif
 phase_elapsed and phase_streak report actual samples and final consecutive matches per started phase. phase_wait_diff gives the latest disagreement mask in step-major order. Waiting for a transition does not set the sticky phase_mismatch flags unless an independent check or driven readback also fails. On timeout the final started phase is the one that expired. Reset releases pads and discards unfinished work.
 
 Runtime qualification remains NOT_RUN.
+
+## Controller handshake programs
+
+See [multi-phase pin programs](pin_program.md) for resolved input waits and timed drives across 32-bit and wider banks.

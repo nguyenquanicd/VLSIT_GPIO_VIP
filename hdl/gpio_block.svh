@@ -88,3 +88,5 @@ task automatic wait_pins(input bit [31:0] rise_mask,fall_mask,level_mask,level_v
   end
   status=4;
 endtask
+
+  `include "gpio_pin_program.svh"

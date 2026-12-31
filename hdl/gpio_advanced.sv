@@ -98,3 +98,17 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
     ->update_current;
   endfunction
 endinterface
+
+interface gpio_phase_if #(parameter int N=32)(input logic clk,rst_n,
+    inout wire [N-1:0] pads);
+  timeunit 1ns; timeprecision 1ps;
+  logic [N-1:0] out_data='0,oe='0;
+  wire [N-1:0] pin_in=pads;
+  initial if(N<1) $fatal(1,"GPIO phase port needs a positive width");
+  always @(negedge rst_n) idle();
+  for(genvar k=0;k<N;k++) assign pads[k]=(rst_n===1 && oe[k])?out_data[k]:1'bz;
+  task automatic idle(); out_data='0; oe='0; endtask
+  task automatic tick(); @(negedge clk); endtask
+  task automatic sample_edge(); @(posedge clk); endtask
+  `include "gpio_pin_program.svh"
+endinterface

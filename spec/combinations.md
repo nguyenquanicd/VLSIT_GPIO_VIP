@@ -40,3 +40,7 @@ See [multi-phase GPIO responses](phases.md) for staggered output timing, release
 ## Conditional phase completion
 
 See [stable pad waits and timeouts](phase_waits.md) for bounded request and acknowledgement handshakes.
+
+## Controller handshake programs
+
+See [multi-phase pin programs](pin_program.md) for resolved input waits and timed drives across 32-bit and wider banks.
