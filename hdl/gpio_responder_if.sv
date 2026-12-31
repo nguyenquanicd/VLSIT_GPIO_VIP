@@ -10,7 +10,9 @@ package gpio_responder_pkg;
     longint unsigned answer_cycle,start_cycle,end_cycle,blocked_cycles;
     logic [31:0] reserved[$],enabled[$],mismatch[$];
     int unsigned phase_ticks[$],phase_stable[$];
-    logic [31:0] phase_wait_mask[$],phase_wait_value[$];
+    logic [31:0] phase_wait_mask[$],phase_wait_value[$],phase_wait_edges[$];
+    bit phase_wait_latch[$];
+    int unsigned phase_pin_stable[$];
     int unsigned phase_elapsed[$],phase_streak[$];
     logic [31:0] phase_wait_diff[$];
     logic [31:0] phase_mask[$],phase_data[$],phase_check[$],phase_expect[$];
@@ -343,6 +345,10 @@ task automatic sample_events();
     packet owner,policy;
     int unsigned part;
     bit [N-1:0] check_bits,wait_bits;
+    bit [N-1:0] edge_bits,armed,qualified;
+    logic [N-1:0] prior;
+    bit per_pin,latch_wait;
+    int unsigned required[N],held[N];
     logic [N-1:0] wait_value;
     int unsigned needed;
     logic [N-1:0] expected;
@@ -354,7 +360,8 @@ task automatic sample_events();
 
   localparam int PAD_WORDS=(N-1)/32+1;
   function automatic bit has_phases(input packet r);
-    return r.phase_stable.size() || r.phase_wait_mask.size() ||
+    return r.phase_wait_edges.size() || r.phase_wait_latch.size() || r.phase_pin_stable.size() ||
+           r.phase_stable.size() || r.phase_wait_mask.size() ||
            r.phase_wait_value.size() || r.phase_ticks.size() || r.phase_mask.size() || r.phase_data.size() ||
            r.phase_check.size() || r.phase_expect.size();
   endfunction
@@ -365,8 +372,12 @@ task automatic sample_events();
     words=64'(r.phase_ticks.size())*PAD_WORDS;
     if(!words || r.phase_mask.size()!=words || r.phase_data.size()!=words ||
        (r.phase_check.size() && r.phase_check.size()!=words) ||
-       r.phase_expect.size()!=r.phase_check.size()) return 0;
-    if(r.phase_stable.size() || r.phase_wait_mask.size() || r.phase_wait_value.size()) begin
+       r.phase_expect.size()!=r.phase_check.size() ||
+       (r.phase_wait_edges.size() && r.phase_wait_edges.size()!=words) ||
+       (r.phase_wait_latch.size() && r.phase_wait_latch.size()!=r.phase_ticks.size()) ||
+       (r.phase_pin_stable.size() && r.phase_pin_stable.size()!=64'(r.phase_ticks.size())*N)) return 0;
+    if(r.phase_stable.size() || r.phase_wait_mask.size() || r.phase_wait_value.size() ||
+       r.phase_wait_edges.size() || r.phase_wait_latch.size() || r.phase_pin_stable.size()) begin
       if(r.phase_stable.size()!=r.phase_ticks.size() ||
          r.phase_wait_mask.size()!=words || r.phase_wait_value.size()!=words) return 0;
       foreach(r.phase_stable[i]) begin
@@ -377,6 +388,17 @@ task automatic sample_events();
           logic mask_bit;
           mask_bit=r.phase_wait_mask[i*PAD_WORDS+k/32][k%32];
           if($isunknown(mask_bit)) return 0;
+          if(r.phase_wait_edges.size()) begin
+            logic edge_bit;
+            edge_bit=r.phase_wait_edges[i*PAD_WORDS+k/32][k%32];
+            if($isunknown(edge_bit) || (edge_bit && (!mask_bit ||
+               $isunknown(r.phase_wait_value[i*PAD_WORDS+k/32][k%32])))) return 0;
+          end
+          if(r.phase_pin_stable.size()) begin
+            int unsigned limit;
+            limit=r.phase_pin_stable[i*N+k];
+            if($isunknown(limit) || limit>r.phase_ticks[i] || (limit && !mask_bit)) return 0;
+          end
           selected|=mask_bit;
         end
         if(selected!=(r.phase_stable[i]!=0)) return 0;
@@ -407,7 +429,10 @@ task automatic sample_events();
     logic [N-1:0] enables;
     q=job.owner; r=job.policy;
     base=job.part*PAD_WORDS;
-    job.wait_bits='0; job.wait_value='0;
+    job.wait_bits='0; job.wait_value='0; job.edge_bits='0;
+    job.qualified='0; job.armed='1; job.prior=pads;
+    job.per_pin=r.phase_pin_stable.size() || r.phase_wait_edges.size() || r.phase_wait_latch.size();
+    job.latch_wait=r.phase_wait_latch.size() && r.phase_wait_latch[job.part];
     job.needed=r.phase_stable.size()?r.phase_stable[job.part]:0;
     q.phase_elapsed.push_back(0); q.phase_streak.push_back(0);
     enables='0; job.levels='0; job.check_bits='0; job.expected='0;
@@ -418,6 +443,12 @@ task automatic sample_events();
       if(job.needed) begin
         job.wait_bits[k]=r.phase_wait_mask[w][k%32];
         job.wait_value[k]=r.phase_wait_value[w][k%32];
+        job.held[k]=0; job.required[k]=job.needed;
+        if(r.phase_pin_stable.size() && r.phase_pin_stable[job.part*N+k])
+          job.required[k]=r.phase_pin_stable[job.part*N+k];
+        if(r.phase_wait_edges.size() && r.phase_wait_edges[w][k%32]) begin
+          job.edge_bits[k]=1; job.armed[k]=0;
+        end
       end
       job.levels[k]=r.phase_data[w][k%32];
       if(r.phase_check.size()) begin
@@ -437,10 +468,11 @@ task automatic sample_events();
 
   function automatic bit phase_ready(input pad_job_t job);
     if(!job.needed) return 0;
+    if(job.per_pin) return (job.qualified & job.wait_bits)==job.wait_bits;
     return job.owner.phase_streak[job.part]>=job.needed;
   endfunction
 
-  function automatic void sample_job(input pad_job_t job);
+  function automatic void sample_job(ref pad_job_t job);
         packet q;
         bit matched;
         matched=1;
@@ -450,8 +482,21 @@ task automatic sample_events();
           if(job.policy!=null && job.wait_bits[k]) begin
             bit diff;
             diff=pads[k]!==job.wait_value[k];
-            q.phase_wait_diff[job.part*PAD_WORDS+k/32][k%32]=diff;
+            if(job.edge_bits[k]) begin
+              if(diff) job.armed[k]=0;
+              else if(job.prior[k]===~job.wait_value[k]) job.armed[k]=1;
+            end
+            job.prior[k]=pads[k];
+            diff|=!job.armed[k];
             if(diff) matched=0;
+            if(job.per_pin) begin
+              if(diff) job.held[k]=0;
+              else if(job.held[k]<job.required[k]) job.held[k]++;
+              if(!job.latch_wait || job.held[k]>=job.required[k])
+                job.qualified[k]=job.held[k]>=job.required[k];
+              diff=!job.qualified[k];
+            end
+            q.phase_wait_diff[job.part*PAD_WORDS+k/32][k%32]=diff;
           end
           if((job.drive[k]===1 &&
               ($isunknown(pads[k]) || pads[k]!==job.levels[k])) ||

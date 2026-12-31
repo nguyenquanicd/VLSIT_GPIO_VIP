@@ -34,3 +34,7 @@ Runtime qualification remains NOT_RUN.
 ## Per-pin handshake stability
 
 See [Qualify GPIO handshake phases with per pin stability thresholds](handshake_thresholds.md). Runtime qualification remains NOT_RUN.
+
+## Responder pin qualification
+
+See [Qualify GPIO responder waits by resolved edge and individual pin thresholds](responder_qualification.md). Runtime qualification remains NOT_RUN.

@@ -111,3 +111,7 @@ See [Qualify GPIO handshakes by fresh edges and independent stable intervals](sp
 ## Per-pin handshake stability
 
 See [Qualify GPIO handshake phases with per pin stability thresholds](spec/handshake_thresholds.md). Runtime qualification remains NOT_RUN.
+
+## Responder pin qualification
+
+See [Qualify GPIO responder waits by resolved edge and individual pin thresholds](spec/responder_qualification.md). Runtime qualification remains NOT_RUN.

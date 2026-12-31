@@ -51,3 +51,7 @@ See [multi-phase pin programs](pin_program.md) for resolved input waits and time
 ## Edge handshakes
 
 See [Qualify GPIO handshakes by fresh edges and independent stable intervals](edge_handshakes.md). Runtime qualification remains NOT_RUN.
+
+## Responder pin qualification
+
+See [Qualify GPIO responder waits by resolved edge and individual pin thresholds](responder_qualification.md). Runtime qualification remains NOT_RUN.

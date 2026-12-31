@@ -52,3 +52,7 @@ Two stable rising edges on pins 0 and 1 request eight-clock pulses on pin 32 and
 ## Multi-phase replies
 
 See [multi-phase GPIO responses](phases.md) for staggered output timing, release checks and per-phase outcomes.
+
+## Responder pin qualification
+
+See [Qualify GPIO responder waits by resolved edge and individual pin thresholds](responder_qualification.md). Runtime qualification remains NOT_RUN.
