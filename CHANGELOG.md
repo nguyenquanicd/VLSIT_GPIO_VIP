@@ -88,3 +88,7 @@ See [continuous group filtering and parallel pulses](spec/parallel.md) for pin o
 ## Multi-phase replies
 
 See [multi-phase GPIO responses](spec/phases.md) for staggered output timing, release checks and per-phase outcomes.
+
+## Conditional phase completion
+
+See [stable pad waits and timeouts](spec/phase_waits.md) for bounded request and acknowledgement handshakes.

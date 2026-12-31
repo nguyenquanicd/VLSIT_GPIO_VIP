@@ -1,6 +1,6 @@
 # Multi-phase GPIO responses
 
-One response packet can stagger pin assertions, release individual pins and check resolved values during turnaround. Use the existing typed responder post or reply_to API. The same packet works with one-at-a-time capture, continuous serial service and [parallel scheduling](parallel.md). Leaving all five phase input queues empty preserves the single-pulse policy.
+One response packet can stagger pin assertions, release individual pins and check resolved values during turnaround. Use the existing typed responder post or reply_to API. The same packet works with one-at-a-time capture, continuous serial service and [parallel scheduling](parallel.md). Leaving all phase input queues empty preserves the single-pulse policy.
 
 ## Packet layout
 
@@ -55,3 +55,7 @@ Run setup before starting peer.serve and answer concurrently. Consume peer.outco
 ~~~
 
 Runtime qualification remains deferred.
+
+## Conditional phase completion
+
+See [stable pad waits and timeouts](phase_waits.md) for bounded request and acknowledgement handshakes.

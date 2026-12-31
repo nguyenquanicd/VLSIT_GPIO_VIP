@@ -36,3 +36,7 @@ See [continuous group filtering and parallel pulses](parallel.md) for pin owners
 ## Multi-phase replies
 
 See [multi-phase GPIO responses](phases.md) for staggered output timing, release checks and per-phase outcomes.
+
+## Conditional phase completion
+
+See [stable pad waits and timeouts](phase_waits.md) for bounded request and acknowledgement handshakes.

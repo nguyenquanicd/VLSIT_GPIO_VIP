@@ -9,11 +9,14 @@ package gpio_responder_pkg;
     time captured_at,finished_at;
     longint unsigned answer_cycle,start_cycle,end_cycle,blocked_cycles;
     logic [31:0] reserved[$],enabled[$],mismatch[$];
-    int unsigned phase_ticks[$];
+    int unsigned phase_ticks[$],phase_stable[$];
+    logic [31:0] phase_wait_mask[$],phase_wait_value[$];
+    int unsigned phase_elapsed[$],phase_streak[$];
+    logic [31:0] phase_wait_diff[$];
     logic [31:0] phase_mask[$],phase_data[$],phase_check[$],phase_expect[$];
     logic [31:0] phase_mismatch[$],phase_enabled[$];
     longint unsigned phase_start[$];
-    typedef enum {CAPTURED,DRIVEN,EXPIRED,OVERFLOW,NO_POLICY,INVALID_MASK,INVALID_PHASE} outcome_t;
+    typedef enum {CAPTURED,DRIVEN,EXPIRED,OVERFLOW,NO_POLICY,INVALID_MASK,INVALID_PHASE,PHASE_TIMEOUT} outcome_t;
     outcome_t outcome;
     logic [31:0] rose[$],fell[$],unknown_seen[$],qualified[$];
     bit [63:0] address;
@@ -114,7 +117,7 @@ interface gpio_responder_if #(parameter int N=32) (
   bit continuous_capture,include_driven_pins,repeat_levels;
   bit parallel_replies;
   int unsigned max_active,peak_active;
-  longint unsigned invalid_masks,invalid_phases;
+  longint unsigned invalid_masks,invalid_phases,phase_timeouts;
   int unsigned capture_capacity=64,reply_timeout=0;
   longint unsigned sample_cycle,dropped_events,expired_tickets,served_events;
   packet backlog[$];
@@ -201,7 +204,7 @@ interface gpio_responder_if #(parameter int N=32) (
       issued.delete(); answers.delete(); backlog.delete();
       sample_cycle=0; dropped_events=0; served_events=0;
       expired_tickets=0; peak_pending=0; skipped_events=0;
-      peak_active=0; invalid_masks=0; invalid_phases=0;
+      peak_active=0; invalid_masks=0; invalid_phases=0; phase_timeouts=0;
       if(flush_on_reset) discard_queued();
     end
   endtask
@@ -339,7 +342,9 @@ task automatic sample_events();
   typedef struct {
     packet owner,policy;
     int unsigned part;
-    bit [N-1:0] check_bits;
+    bit [N-1:0] check_bits,wait_bits;
+    logic [N-1:0] wait_value;
+    int unsigned needed;
     logic [N-1:0] expected;
     bit [N-1:0] pins;
     logic [N-1:0] levels,drive;
@@ -349,7 +354,8 @@ task automatic sample_events();
 
   localparam int PAD_WORDS=(N-1)/32+1;
   function automatic bit has_phases(input packet r);
-    return r.phase_ticks.size() || r.phase_mask.size() || r.phase_data.size() ||
+    return r.phase_stable.size() || r.phase_wait_mask.size() ||
+           r.phase_wait_value.size() || r.phase_ticks.size() || r.phase_mask.size() || r.phase_data.size() ||
            r.phase_check.size() || r.phase_expect.size();
   endfunction
 
@@ -360,6 +366,22 @@ task automatic sample_events();
     if(!words || r.phase_mask.size()!=words || r.phase_data.size()!=words ||
        (r.phase_check.size() && r.phase_check.size()!=words) ||
        r.phase_expect.size()!=r.phase_check.size()) return 0;
+    if(r.phase_stable.size() || r.phase_wait_mask.size() || r.phase_wait_value.size()) begin
+      if(r.phase_stable.size()!=r.phase_ticks.size() ||
+         r.phase_wait_mask.size()!=words || r.phase_wait_value.size()!=words) return 0;
+      foreach(r.phase_stable[i]) begin
+        bit selected;
+        selected=0;
+        if(r.phase_stable[i]>r.phase_ticks[i]) return 0;
+        for(int k=0;k<N;k++) begin
+          logic mask_bit;
+          mask_bit=r.phase_wait_mask[i*PAD_WORDS+k/32][k%32];
+          if($isunknown(mask_bit)) return 0;
+          selected|=mask_bit;
+        end
+        if(selected!=(r.phase_stable[i]!=0)) return 0;
+      end
+    end
     foreach(r.phase_ticks[i]) if(!r.phase_ticks[i]) return 0;
     job.pins='0;
     foreach(r.phase_mask[i]) begin
@@ -368,6 +390,7 @@ task automatic sample_events();
       for(int j=0;j<32 && base+j<N;j++) begin
         if($isunknown(r.phase_mask[i][j])) return 0;
         job.pins[base+j]|=r.phase_mask[i][j];
+        if(r.phase_wait_mask.size()) job.pins[base+j]|=r.phase_wait_mask[i][j];
         if(r.phase_check.size()) begin
           if($isunknown(r.phase_check[i][j])) return 0;
           job.pins[base+j]|=r.phase_check[i][j];
@@ -384,11 +407,18 @@ task automatic sample_events();
     logic [N-1:0] enables;
     q=job.owner; r=job.policy;
     base=job.part*PAD_WORDS;
+    job.wait_bits='0; job.wait_value='0;
+    job.needed=r.phase_stable.size()?r.phase_stable[job.part]:0;
+    q.phase_elapsed.push_back(0); q.phase_streak.push_back(0);
     enables='0; job.levels='0; job.check_bits='0; job.expected='0;
     for(int k=0;k<N;k++) begin
       int w;
       w=base+k/32;
       enables[k]=r.phase_mask[w][k%32];
+      if(job.needed) begin
+        job.wait_bits[k]=r.phase_wait_mask[w][k%32];
+        job.wait_value[k]=r.phase_wait_value[w][k%32];
+      end
       job.levels[k]=r.phase_data[w][k%32];
       if(r.phase_check.size()) begin
         job.check_bits[k]=r.phase_check[w][k%32];
@@ -399,16 +429,30 @@ task automatic sample_events();
     job.finish=cycle_no+r.phase_ticks[job.part];
     q.phase_start.push_back(cycle_no);
     for(int k=0;k<PAD_WORDS;k++) begin
-      q.phase_mismatch.push_back(0);
+      q.phase_mismatch.push_back(0); q.phase_wait_diff.push_back(0);
       q.phase_enabled.push_back(job.drive>>(32*k));
       q.enabled[k]|=job.drive>>(32*k);
     end
   endfunction
 
+  function automatic bit phase_ready(input pad_job_t job);
+    if(!job.needed) return 0;
+    return job.owner.phase_streak[job.part]>=job.needed;
+  endfunction
+
   function automatic void sample_job(input pad_job_t job);
         packet q;
+        bit matched;
+        matched=1;
         q=job.owner;
+        if(job.policy!=null) q.phase_elapsed[job.part]++;
         for(int k=0;k<N;k++) begin
+          if(job.policy!=null && job.wait_bits[k]) begin
+            bit diff;
+            diff=pads[k]!==job.wait_value[k];
+            q.phase_wait_diff[job.part*PAD_WORDS+k/32][k%32]=diff;
+            if(diff) matched=0;
+          end
           if((job.drive[k]===1 &&
               ($isunknown(pads[k]) || pads[k]!==job.levels[k])) ||
              (job.check_bits[k] && pads[k]!==job.expected[k])) begin
@@ -416,6 +460,10 @@ task automatic sample_events();
             if(job.policy!=null)
               q.phase_mismatch[job.part*PAD_WORDS+k/32][k%32]=1;
           end
+        end
+        if(job.policy!=null && job.needed) begin
+          if(matched) q.phase_streak[job.part]++;
+          else q.phase_streak[job.part]=0;
         end
   endfunction
 
@@ -442,9 +490,14 @@ task automatic sample_events();
         @(posedge clk);
         if(rst_n!==1) begin oe=0; return; end
         sample_job(job);
+        if(phase_ready(job)) break;
       end
       @(negedge clk);
-      cursor=job.finish;
+      cursor+=q.phase_elapsed[i];
+      if(job.needed && !phase_ready(job)) begin
+        oe=0; q.end_cycle=cursor; phase_timeouts++;
+        report_event(q,packet::PHASE_TIMEOUT); return;
+      end
     end
     oe=0; q.end_cycle=cursor; served_events++; report_event(q,packet::DRIVEN);
   endtask
@@ -465,6 +518,14 @@ task automatic sample_events();
         longint unsigned key;
         q=backlog[i]; key=q.ticket;
         if(!jobs.exists(key) || !jobs[key].active) continue;
+        if(jobs[key].policy!=null && jobs[key].needed) begin
+          if(phase_ready(jobs[key])) jobs[key].finish=sample_cycle;
+          else if(sample_cycle>=jobs[key].finish) begin
+            q.end_cycle=sample_cycle; phase_timeouts++;
+            report_event(q,packet::PHASE_TIMEOUT);
+            jobs.delete(key); backlog.delete(i); continue;
+          end
+        end
         if(sample_cycle>=jobs[key].finish && jobs[key].policy!=null) begin
           pad_job_t next_job;
           next_job=jobs[key];

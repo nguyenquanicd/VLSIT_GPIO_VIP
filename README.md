@@ -95,3 +95,7 @@ See [multi-phase GPIO responses](spec/phases.md) for staggered output timing, re
 ## Base pin checks
 
 See the [property inventory](spec/pin_checks.md) for strict_pins configuration, signal assumptions and runtime status.
+
+## Conditional phase completion
+
+See [stable pad waits and timeouts](spec/phase_waits.md) for bounded request and acknowledgement handshakes.
