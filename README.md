@@ -91,3 +91,7 @@ See [continuous group filtering and parallel pulses](spec/parallel.md) for pin o
 ## Multi-phase replies
 
 See [multi-phase GPIO responses](spec/phases.md) for staggered output timing, release checks and per-phase outcomes.
+
+## Base pin checks
+
+See the [property inventory](spec/pin_checks.md) for strict_pins configuration, signal assumptions and runtime status.

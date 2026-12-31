@@ -1,3 +1,8 @@
-id,kind,expression,status
-GPIO_001,ASSERT,"!$isunknown(oe)",NOT_RUN
-GPIO_002,COVER,"1",NOT_RUN
+id,kind,expression,status,label,disable_iff
+GPIO_001,ASSERT,!$isunknown(oe),NOT_RUN,a_gpio_001,rst_n!==1'b1
+GPIO_002,COVER,1,NOT_RUN,c_gpio_activity,rst_n!==1'b1
+C_GPIO_FAULT_CONDITION,COVER,(1),NOT_RUN,c_gpio_fault_condition,rst_n!==1'b1
+A_GPIO_DRIVE,ASSERT,(|oe) |-> (!$isunknown(out_data & oe)),NOT_RUN,a_gpio_drive,rst_n!==1'b1 || !strict_pins
+C_GPIO_DRIVE_TRIGGER,COVER,(|oe),NOT_RUN,c_gpio_drive_trigger,rst_n!==1'b1 || !strict_pins
+A_GPIO_RESOLVED,ASSERT,(|oe) |-> (!$isunknown(pin_in & oe) && ((pin_in ^ out_data) & oe)==0),NOT_RUN,a_gpio_resolved,rst_n!==1'b1 || !strict_pins
+C_GPIO_RESOLVED_TRIGGER,COVER,(|oe),NOT_RUN,c_gpio_resolved_trigger,rst_n!==1'b1 || !strict_pins
