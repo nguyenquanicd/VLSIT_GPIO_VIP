@@ -57,3 +57,7 @@ See [continuous group filtering and parallel pulses](parallel.md) for pin owners
 ## Independent coherent capture groups
 
 See [Qualify multiple independent coherent GPIO groups during continuous capture](coherent_groups.md). Runtime qualification remains NOT_RUN.
+
+## GPIO edge coincidence window
+
+See [Bound the age of accumulated GPIO edges before event capture](edge_history.md). Runtime qualification remains NOT_RUN.

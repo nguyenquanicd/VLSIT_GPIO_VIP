@@ -6,6 +6,7 @@ package gpio_responder_pkg;
     int unsigned epoch;
     bit needs_reply;
     longint unsigned sample_cycle,dropped_before;
+    longint unsigned rise_at[$],fall_at[$];
     time captured_at,finished_at;
     longint unsigned answer_cycle,start_cycle,end_cycle,blocked_cycles;
     logic [31:0] reserved[$],enabled[$],mismatch[$];
@@ -145,8 +146,9 @@ interface gpio_responder_if #(parameter int N=32) (
   bit parallel_replies;
   int unsigned max_active,peak_active;
   longint unsigned invalid_masks,invalid_phases,phase_timeouts;
-  int unsigned capture_capacity=64,reply_timeout=0;
-  longint unsigned sample_cycle,dropped_events,expired_tickets,served_events;
+  int unsigned capture_capacity=64,reply_timeout=0,edge_history_cycles=0;
+  longint unsigned expired_edges=0;
+  longint unsigned sample_cycle=0,dropped_events,expired_tickets,served_events;
   packet backlog[$];
   bit report_outcomes;
   mailbox #(packet) outcomes=new();
@@ -231,7 +233,7 @@ interface gpio_responder_if #(parameter int N=32) (
       idle();
       reset_epoch++;
       issued.delete(); answers.delete(); backlog.delete();
-      sample_cycle=0; dropped_events=0; served_events=0;
+      sample_cycle=0; dropped_events=0; served_events=0; expired_edges=0;
       expired_tickets=0; peak_pending=0; skipped_events=0;
       peak_active=0; invalid_masks=0; invalid_phases=0; phase_timeouts=0;
       if(flush_on_reset) discard_queued();
@@ -282,6 +284,7 @@ interface gpio_responder_if #(parameter int N=32) (
 task automatic sample_events();
     filter_t f;
     bit [N-1:0] up,down,excluded;
+    longint unsigned rise_cycle[N],fall_cycle[N];
     bit level_latched;
     f=make_filter();
     forever begin
@@ -302,6 +305,18 @@ task automatic sample_events();
         f.unknown_seen=(f.unknown_seen & ~excluded) | (prior_unknown & excluded);
       end
       up|=f.rose & rise_mask; down|=f.fell & fall_mask;
+      if(edge_history_cycles) begin
+        for(int i=0;i<N;i++) begin
+          if(f.rose[i] && rise_mask[i]) rise_cycle[i]=sample_cycle;
+          if(f.fell[i] && fall_mask[i]) fall_cycle[i]=sample_cycle;
+          if(up[i] && sample_cycle-rise_cycle[i]>=edge_history_cycles) begin
+            up[i]=0; expired_edges++;
+          end
+          if(down[i] && sample_cycle-fall_cycle[i]>=edge_history_cycles) begin
+            down[i]=0; expired_edges++;
+          end
+        end
+      end
       has_edges=|(rise_mask|fall_mask);
       levels_ok=(f.qualified & trigger_mask)==trigger_mask &&
                 (f.accepted & trigger_mask)===(trigger_value & trigger_mask);
@@ -323,6 +338,12 @@ task automatic sample_events();
       end
       q=pin_record(f,up,down);
       q.sample_cycle=sample_cycle; q.captured_at=$time;
+      if(edge_history_cycles && has_edges) begin
+        for(int i=0;i<N;i++) begin
+          q.rise_at.push_back(up[i]?rise_cycle[i]:'1);
+          q.fall_at.push_back(down[i]?fall_cycle[i]:'1);
+        end
+      end
       q.dropped_before=dropped_events;
       up=0; down=0; f.unknown_seen=0;
       if(backlog.size()>=capture_capacity) begin

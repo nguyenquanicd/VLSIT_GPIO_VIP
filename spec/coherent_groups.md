@@ -31,3 +31,7 @@ The example uses three coherent groups, including one with pin 64 on an arbitrar
 
 
 Runtime qualification remains NOT_RUN.
+
+## GPIO edge coincidence window
+
+See [Bound the age of accumulated GPIO edges before event capture](edge_history.md). Runtime qualification remains NOT_RUN.
