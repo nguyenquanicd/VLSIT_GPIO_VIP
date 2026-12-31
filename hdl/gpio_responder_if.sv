@@ -62,10 +62,15 @@ interface gpio_responder_if #(parameter int N=32) (
   logic [N-1:0] value='0,oe='0;
   bit [N-1:0] rise_mask,fall_mask;
   int unsigned stable_clocks=1;
-  bit independent_pins,require_all_edges;
-  bit [N-1:0] vector_mask;
+  bit independent_pins,require_all_edges,continuous_capture;
+  bit [N-1:0] vector_mask,coherent_groups[$];
   function automatic bit [N-1:0] vector_group();
     bit [N-1:0] group;
+    group='0;
+    if(coherent_groups.size()) begin
+      foreach(coherent_groups[i]) group|=coherent_groups[i];
+      return group;
+    end
     group=vector_mask|rise_mask|fall_mask|trigger_mask;
     return group?group:'1;
   endfunction
@@ -75,7 +80,27 @@ interface gpio_responder_if #(parameter int N=32) (
     filter_t f;
     f=new(pads);
     f.rise_ticks=rise_ticks; f.fall_ticks=fall_ticks;
+    if(coherent_groups.size()) begin
+      bit [N-1:0] union_mask;
+      if(independent_pins || !continuous_capture)
+        $fatal(1,"GPIO coherent groups require continuous vector capture");
+      union_mask='0;
+      foreach(coherent_groups[i]) begin
+        if(!coherent_groups[i] || (union_mask & coherent_groups[i]))
+          $fatal(1,"GPIO coherent groups must be nonempty and disjoint");
+        union_mask|=coherent_groups[i];
+      end
+      if((vector_mask|rise_mask|fall_mask|trigger_mask) & ~union_mask)
+        $fatal(1,"GPIO coherent groups omit configured pins");
+      f.configure_groups(coherent_groups);
+    end
     return f;
+  endfunction
+
+  function automatic void sample_bank(input filter_t f,input logic [N-1:0] raw);
+    if(!continuous_capture || independent_pins) f.sample(raw,stable_clocks);
+    else if(coherent_groups.size()) f.sample_groups(raw,stable_clocks);
+    else f.sample_vector(raw,stable_clocks,vector_group());
   endfunction
   function automatic packet pin_record(input filter_t f,input bit [N-1:0] up,down);
     packet q;
@@ -116,7 +141,7 @@ interface gpio_responder_if #(parameter int N=32) (
   endtask
 
   // Optional capture pipeline. Only the consumer drives pads.
-  bit continuous_capture,include_driven_pins,repeat_levels;
+  bit include_driven_pins,repeat_levels;
   bit parallel_replies;
   int unsigned max_active,peak_active;
   longint unsigned invalid_masks,invalid_phases,phase_timeouts;
@@ -184,6 +209,8 @@ interface gpio_responder_if #(parameter int N=32) (
 
   task automatic serve();
     if(running) $fatal(1,"Responder already active");
+    if(coherent_groups.size() && (!continuous_capture || independent_pins))
+      $fatal(1,"GPIO coherent groups require continuous vector capture");
     running=1;
     idle();
     forever begin
@@ -271,8 +298,7 @@ task automatic sample_events();
       begin
         bit [N-1:0] prior_unknown;
         prior_unknown=f.unknown_seen;
-        if(independent_pins) f.sample(raw,stable_clocks);
-        else f.sample_vector(raw,stable_clocks,vector_group());
+        sample_bank(f,raw);
         f.unknown_seen=(f.unknown_seen & ~excluded) | (prior_unknown & excluded);
       end
       up|=f.rose & rise_mask; down|=f.fell & fall_mask;
@@ -281,7 +307,7 @@ task automatic sample_events();
                 (f.accepted & trigger_mask)===(trigger_value & trigger_mask);
       if(!has_edges && !trigger_mask)
         levels_ok=independent_pins?(&f.qualified):(f.qualified==vector_group());
-      if(!independent_pins && f.qualified!=vector_group()) levels_ok=0;
+      if(!independent_pins && !coherent_groups.size() && f.qualified!=vector_group()) levels_ok=0;
       if(!levels_ok) begin
         // A one-sample glitch must not rearm a persistent level trigger.
         if(|(f.qualified & trigger_mask & (f.accepted ^ trigger_value)) ||

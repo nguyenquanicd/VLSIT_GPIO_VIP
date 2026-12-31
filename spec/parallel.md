@@ -56,3 +56,7 @@ See [multi-phase GPIO responses](phases.md) for staggered output timing, release
 ## Responder pin qualification
 
 See [Qualify GPIO responder waits by resolved edge and individual pin thresholds](responder_qualification.md). Runtime qualification remains NOT_RUN.
+
+## Independent coherent capture groups
+
+See [Qualify multiple independent coherent GPIO groups during continuous capture](coherent_groups.md). Runtime qualification remains NOT_RUN.

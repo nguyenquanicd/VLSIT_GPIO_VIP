@@ -47,3 +47,7 @@ See [directional thresholds, combined triggers and passive observation](pin_filt
 ## Continuous event capture
 
 See [trigger queue, reply deadlines and event outcomes](continuous.md).
+
+## Independent coherent capture groups
+
+See [Qualify multiple independent coherent GPIO groups during continuous capture](coherent_groups.md). Runtime qualification remains NOT_RUN.

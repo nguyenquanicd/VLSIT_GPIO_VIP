@@ -53,3 +53,7 @@ See [trigger queue, reply deadlines and event outcomes](continuous.md).
 ## Concurrent responses
 
 See [continuous group filtering and parallel pulses](parallel.md) for pin ownership, timing and readback mismatches.
+
+## Independent coherent capture groups
+
+See [Qualify multiple independent coherent GPIO groups during continuous capture](coherent_groups.md). Runtime qualification remains NOT_RUN.

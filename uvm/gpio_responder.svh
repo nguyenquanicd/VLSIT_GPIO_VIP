@@ -75,9 +75,7 @@ class gpio_pad_monitor #(int N=32) extends uvm_component;
       first=f==null;
       if(first) f=vif.make_filter();
       prior=f.accepted; qualified=f.qualified;
-      if(vif.continuous_capture && !vif.independent_pins)
-        f.sample_vector(vif.pads,vif.stable_clocks,vif.vector_group());
-      else f.sample(vif.pads,vif.stable_clocks);
+      vif.sample_bank(f,vif.pads);
       if(first || prior!==f.accepted || qualified!=f.qualified)
         transitions.write(vif.pin_record(f,f.rose,f.fell));
     end

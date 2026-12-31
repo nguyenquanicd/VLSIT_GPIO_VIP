@@ -112,3 +112,7 @@ See [Qualify GPIO responder waits by resolved edge and individual pin thresholds
 ## Handshake completion thresholds
 
 See [Complete GPIO phases when a configurable number of watched pins qualify](spec/completion_threshold.md). Runtime qualification remains NOT_RUN.
+
+## Independent coherent capture groups
+
+See [Qualify multiple independent coherent GPIO groups during continuous capture](spec/coherent_groups.md). Runtime qualification remains NOT_RUN.

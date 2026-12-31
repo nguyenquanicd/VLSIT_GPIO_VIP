@@ -57,3 +57,7 @@ See [continuous group filtering and parallel pulses](parallel.md) for pin owners
 ## Multi-phase replies
 
 See [multi-phase GPIO responses](phases.md) for staggered output timing, release checks and per-phase outcomes.
+
+## Independent coherent capture groups
+
+See [Qualify multiple independent coherent GPIO groups during continuous capture](coherent_groups.md). Runtime qualification remains NOT_RUN.

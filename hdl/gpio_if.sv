@@ -10,6 +10,36 @@ package gpio_filter_pkg;
       foreach(streak[k]) unknown_seen[k]=$isunknown(initial_value[k]);
     endfunction
     int unsigned vector_streak;
+    typedef pin_filter #(N) self_t;
+    self_t group_filters[$];
+    bit [N-1:0] group_masks[$];
+
+    function void configure_groups(input bit [N-1:0] masks[$]);
+      group_masks=masks;
+      group_filters.delete();
+      foreach(masks[i]) begin
+        self_t child;
+        child=new(accepted);
+        child.rise_ticks=rise_ticks; child.fall_ticks=fall_ticks;
+        group_filters.push_back(child);
+      end
+    endfunction
+
+    function void sample_groups(input logic [N-1:0] raw,input int unsigned fallback);
+      accepted=raw; rose=0; fell=0; qualified=0;
+      foreach(group_filters[i]) begin
+        self_t child;
+        bit [N-1:0] mask;
+        child=group_filters[i]; mask=group_masks[i];
+        child.sample_vector(raw,fallback,mask);
+        accepted=(accepted & ~mask) | (child.accepted & mask);
+        rose|=child.rose;
+        fell|=child.fell;
+        qualified|=child.qualified;
+        unknown_seen|=child.unknown_seen & mask;
+        child.unknown_seen=0;
+      end
+    endfunction
     function void sample_vector(input logic [N-1:0] raw,input int unsigned fallback,
                                 input bit [N-1:0] selected);
       int unsigned limit;
