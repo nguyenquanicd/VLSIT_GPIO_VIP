@@ -21,3 +21,7 @@ The example is a compilation reference. Runtime qualification is deferred.
 ## Continuous event capture
 
 See [trigger queue, reply deadlines and event outcomes](continuous.md).
+
+## Edge handshakes
+
+See [Qualify GPIO handshakes by fresh edges and independent stable intervals](edge_handshakes.md). Runtime qualification remains NOT_RUN.

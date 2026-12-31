@@ -49,3 +49,7 @@ See [stable pad waits and timeouts](phase_waits.md) for bounded request and ackn
 ## Controller handshake programs
 
 See [multi-phase pin programs](pin_program.md) for resolved input waits and timed drives across 32-bit and wider banks.
+
+## Edge handshakes
+
+See [Qualify GPIO handshakes by fresh edges and independent stable intervals](edge_handshakes.md). Runtime qualification remains NOT_RUN.

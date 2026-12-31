@@ -25,12 +25,13 @@ Connect this 40-pin bus to the [responder handshake example](phase_waits.md). Co
     s.command.p_release_last=1;
     s.start(agent.sequencer);
   endtask
+```
 
 ## Layout and timing
 
 The task uses the command field names below without the p_ prefix. Each vector occupies ceil(N/32) words in low-first order. Append phases consecutively. Unused high bits of the final word are ignored.
 
-- p_drives and p_masks give the value and enable of every phase. p_drain is one common vector or empty. On selected open-drain pins a high value releases the pad.
+- p_drives and p_masks give the value and enable of every phase. p_drain is one common vector, one vector per phase or empty. On selected open-drain pins a high value releases the pad.
 - p_watch and p_expected select and compare resolved levels with exact four-state equality. Supply zero watch masks for fixed-duration phases. Values outside watched positions are ignored.
 - p_ticks is the maximum sample count for each phase. p_stable is the required consecutive match count. Zero selects a fixed hold. A positive threshold requires a nonempty watch mask and cannot exceed the corresponding deadline.
 - p_budget bounds total rising-edge samples. The final allowed sample can satisfy the condition. Drives change on falling edges. A successful program releases outputs by default in UVM. Clear p_release_last to hold the final phase. Timeout or reset releases the pins. A malformed request returns before driving.
