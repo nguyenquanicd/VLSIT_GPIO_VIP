@@ -30,3 +30,7 @@ The 40-pin example drives pin 0 and waits for rising edges on pins 32 and 33. Th
 
 
 Runtime qualification remains NOT_RUN.
+
+## Handshake completion thresholds
+
+See [Complete GPIO phases when a configurable number of watched pins qualify](completion_threshold.md). Runtime qualification remains NOT_RUN.

@@ -38,3 +38,7 @@ See [Qualify GPIO handshake phases with per pin stability thresholds](handshake_
 ## Responder pin qualification
 
 See [Qualify GPIO responder waits by resolved edge and individual pin thresholds](responder_qualification.md). Runtime qualification remains NOT_RUN.
+
+## Handshake completion thresholds
+
+See [Complete GPIO phases when a configurable number of watched pins qualify](completion_threshold.md). Runtime qualification remains NOT_RUN.
