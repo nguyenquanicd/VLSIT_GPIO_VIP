@@ -1,5 +1,7 @@
 # Unreleased
 
+Added a parameterized GPIO interrupt peer with filtered edge and level modes, sticky pending state, write-one clearing and event injection.
+
 Initial unverified initiator and pin monitor preview.
 
 ## Unreleased block API

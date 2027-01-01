@@ -8,6 +8,8 @@ Configure gpio_responder_if #(N) before arming the peer. The default vector trig
 * Request data holds accepted levels. side combines qualifying edges. rose and fell retain direction. qualified and unknown_seen report current stability and the history of X/Z since arming. Pack each field in low-first 32-bit words and ignore padding beyond count. In ticket mode, respond using the published request handle.
 * Use gpio_pad_monitor #(N) with its own virtual interface binding to observe pads during reply delays and drive windows. Its transitions analysis port publishes the initial sample, accepted-level changes and qualification changes. Here rose and fell describe one sample and unknown_seen spans the reset epoch. The monitor does not start serve or dequeue requests. Leave pull_up and pull_down disabled for observation alone.
 
+Use the [GPIO interrupt peer](interrupts.md) to apply these qualification rules to persistent interrupt status on a resolved pad bank.
+
 ## Active 32-bit service
 
 gpio_wait_pins_seq uses the active gpio_agent sequencer. Its command accepts p_rise_mask, p_fall_mask, p_level_mask, p_level_value, p_require_all, p_defaults_ticks and p_deadline. Each optional p_high_ticks or p_low_ticks queue is empty or has exactly 32 entries. Zero entries inherit the default. Provide a positive default and deadline and select at least one edge or level.

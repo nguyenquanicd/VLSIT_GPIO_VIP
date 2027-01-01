@@ -142,3 +142,53 @@ interface gpio_phase_if #(parameter int N=32)(input logic clk,rst_n,
   task automatic sample_edge(); @(posedge clk); endtask
   `include "gpio_pin_program.svh"
 endinterface
+
+
+// Observe resolved pads without adding another pad driver.
+interface gpio_irq_if #(parameter int N=32)(
+    input logic clk,rst_n,
+    input wire [N-1:0] pads,
+    input logic [N-1:0] clear_pending,test_event,
+    output logic [N-1:0] pending,event_samples,
+    output wire [N-1:0] irq);
+  timeunit 1ns; timeprecision 1ps;
+
+  bit [N-1:0] rise_enable,fall_enable,high_enable,low_enable;
+  bit [N-1:0] irq_enable;
+  int unsigned stable_clocks=1;
+  int unsigned rise_ticks[N]='{default:0},fall_ticks[N]='{default:0};
+  logic [N-1:0] filtered;
+  bit [N-1:0] qualified,unknown_seen;
+  gpio_filter_pkg::pin_filter #(N) filter;
+
+  initial if(N<1) $fatal(1,"GPIO interrupt port needs a positive width");
+  assign irq=(rst_n===1)?(pending & irq_enable):'0;
+
+  always @(posedge clk or negedge rst_n) begin
+    if(rst_n!==1) begin
+      filter=null;
+      filtered<='x; qualified<='0; unknown_seen<='0;
+      pending<='0; event_samples<='0;
+    end else begin
+      bit [N-1:0] events,clear_mask;
+      if(filter==null) filter=new('x);
+      filter.rise_ticks=rise_ticks;
+      filter.fall_ticks=fall_ticks;
+      filter.sample(pads,stable_clocks);
+      filtered<=filter.accepted;
+      qualified<=filter.qualified;
+      unknown_seen<=filter.unknown_seen;
+      foreach(events[i]) begin
+        events[i]=(rise_enable[i] && filter.rose[i]) ||
+                  (fall_enable[i] && filter.fell[i]) ||
+                  (high_enable[i] && filter.accepted[i]===1'b1) ||
+                  (low_enable[i] && filter.accepted[i]===1'b0) ||
+                  test_event[i]===1'b1;
+        clear_mask[i]=clear_pending[i]===1'b1;
+      end
+      // A fresh event survives a simultaneous write-one clear.
+      pending<=(pending & ~clear_mask) | events;
+      event_samples<=events;
+    end
+  end
+endinterface
