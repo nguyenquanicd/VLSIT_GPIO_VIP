@@ -18,6 +18,15 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
   } pad_calibration_t;
   pad_calibration_t pad_calibration[N];
   bit [N-1:0] calibrated;
+  real keeper_ohm[N],keeper_current_a[N];
+  logic [N-1:0] keeper_last='x;
+  bit started_sampling;
+
+  function automatic bit configure_keeper(input int index,input real resistance_ohm);
+    if(started_sampling || index<0 || index>=N || resistance_ohm<0) return 0;
+    keeper_ohm[index]=resistance_ohm;
+    return 1;
+  endfunction
 
   function automatic bit set_pad_calibration(
       int index, real supply_v, capacitance_pf, driver_a_ohm, driver_b_ohm,
@@ -56,6 +65,7 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
     logic [N-1:0] a,b,ea,eb,pu,pd;
     bit use_previous;
     real ga,gb,gu,gd,total,steady,dt;
+    started_sampling=1;
     use_previous=track_edges && have_sample;
     a=use_previous?held_a:drive_a; b=use_previous?held_b:drive_b;
     ea=use_previous?held_ea:enable_a; eb=use_previous?held_eb:enable_b;
@@ -64,16 +74,28 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
     if(ra<=0 || rb<=0 || rpull<=0 || cap_pf<=0 || vdd<=0) $fatal(1,"Invalid pad model");
     for(int i=0;i<N;i++) begin
       pad_calibration_t pad;
+      real gkeep,keeper_v;
+      bit can_learn;
       if (calibrated[i]) pad=pad_calibration[i];
       else pad='{vdd,cap_pf,ra,rb,rpull,rpull,low_ratio,high_ratio,knee_v,clamp_ohm,1'b0};
       ga=ea[i]?1.0/pad.driver_a_ohm:0.0; gb=eb[i]?1.0/pad.driver_b_ohm:0.0;
       gu=pu[i]?1.0/pad.pull_up_ohm:0.0; gd=pd[i]?1.0/pad.pull_down_ohm:0.0;
-      total=ga+gb+gu+gd;
+      gkeep=0.0; keeper_v=0.0;
+      if(keeper_ohm[i]>0 && !$isunknown(keeper_last[i])) begin
+        gkeep=1.0/keeper_ohm[i];
+        keeper_v=keeper_last[i] ? pad.supply_v : 0.0;
+      end
+      total=ga+gb+gu+gd+gkeep;
+      can_learn=keeper_ohm[i]>0 && !$isunknown({ea[i],eb[i],pu[i],pd[i]}) &&
+                (!ea[i] || !$isunknown(a[i])) && (!eb[i] || !$isunknown(b[i])) &&
+                ((ea[i] && !eb[i]) || (!ea[i] && eb[i]) ||
+                 (ea[i] && eb[i] && a[i]===b[i]) ||
+                 (!ea[i] && !eb[i] && (pu[i]^pd[i])));
       contention[i]=enable_a[i] && enable_b[i] && drive_a[i]!=drive_b[i];
       begin
         real current,remaining,g,bias,limit_v,after_v,span;
         current=(use_previous?held_inj[i]-held_leak[i]:injection_a[i]-leakage_a[i])
-               +pad.supply_v*(ga*a[i]+gb*b[i]+gu);
+               +pad.supply_v*(ga*a[i]+gb*b[i]+gu)+gkeep*keeper_v;
         held_inj[i]=injection_a[i]; held_leak[i]=leakage_a[i];
         remaining=dt;
         // With constant sources a monotone trajectory crosses at most two knees.
@@ -112,6 +134,13 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
       end
       current_a[i]=enable_a[i]?(pad.supply_v*drive_a[i]-voltage[i])/pad.driver_a_ohm:0;
       current_b[i]=enable_b[i]?(pad.supply_v*drive_b[i]-voltage[i])/pad.driver_b_ohm:0;
+      if(can_learn) begin
+        if(voltage[i]<pad.low*pad.supply_v) keeper_last[i]=1'b0;
+        else if(voltage[i]>pad.high*pad.supply_v) keeper_last[i]=1'b1;
+      end
+      keeper_current_a[i]=0.0;
+      if(keeper_ohm[i]>0 && !$isunknown(keeper_last[i]))
+        keeper_current_a[i]=((keeper_last[i]?pad.supply_v:0.0)-voltage[i])/keeper_ohm[i];
       if (voltage[i]<pad.low*pad.supply_v) sampled[i]=1'b0;
       else if (voltage[i]>pad.high*pad.supply_v) sampled[i]=1'b1;
       else if (!pad.schmitt) sampled[i]=1'bx;

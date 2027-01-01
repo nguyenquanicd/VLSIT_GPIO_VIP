@@ -60,6 +60,8 @@ interface gpio_responder_if #(parameter int N=32) (
   endtask
 
   bit [N-1:0] pull_up,pull_down,open_drain,trigger_mask,trigger_value;
+  bit [N-1:0] keeper_enable;
+  logic [N-1:0] keeper_last='x;
   logic [N-1:0] value='0,oe='0;
   bit [N-1:0] rise_mask,fall_mask;
   int unsigned stable_clocks=1;
@@ -135,6 +137,12 @@ interface gpio_responder_if #(parameter int N=32) (
     assign pads[i]=oe[i]?value[i]:1'bz;
     assign (weak1,weak0) pads[i]=pull_up[i]?1'b1:1'bz;
     assign (weak1,weak0) pads[i]=pull_down[i]?1'b0:1'bz;
+    assign (weak1,weak0) pads[i]=(rst_n===1'b1 && keeper_enable[i] &&
+      !pull_up[i] && !pull_down[i] && !$isunknown(keeper_last[i])) ? keeper_last[i] : 1'bz;
+    always @(pads[i] or rst_n or keeper_enable[i]) begin
+      if(rst_n!==1'b1 || !keeper_enable[i]) keeper_last[i]<=1'bx;
+      else if(!$isunknown(pads[i])) keeper_last[i]<=pads[i];
+    end
   end
 
   task automatic idle();

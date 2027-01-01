@@ -8,6 +8,8 @@ Instantiate gpio_responder_if #(N). Set rise_mask or fall_mask to arm edges. Eit
 
 Supply a positive pad count. Select vector stability or independent per-pin high and low thresholds. Weak pulls use digital resolution.
 
+See [GPIO pad bus hold](bus_keeper.md) to retain the last valid pad level with a weak digital keeper or calibrated RC feedback.
+
 Use sim/gpio_vip.f from the VIP root with the UVM library available. Instantiate optional interfaces explicitly. Assign one owner per driven signal and provide reset and a testbench timeout.
 
 ## Implementation

@@ -6,6 +6,8 @@ The override takes supply voltage, capacitance, driver A and B resistance, separ
 
 By default the input reports X between the two thresholds. Set `schmitt=1` for an override to retain the previous digital value in that band. The value first becomes known when voltage crosses outside the band. The same thresholds apply to reference-clock steps and edge-triggered steps. Driver and clamp current use the calibrated supply and resistance of the observed pad.
 
+For configurable weak feedback to the remembered logic rail, see [GPIO pad bus hold](bus_keeper.md).
+
 ~~~systemverilog
   // Use a 1.8 V input with hysteresis on pad 3. Other pads retain bank defaults.
   if (!pads.set_pad_calibration(
