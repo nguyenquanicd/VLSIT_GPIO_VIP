@@ -124,3 +124,7 @@ See [Bound the age of accumulated GPIO edges before event capture](spec/edge_his
 ## Mixing groups and independent pins
 
 See [Mixing GPIO groups and independent pins](spec/coherent_groups.md#mixing-groups-and-independent-pins). Runtime qualification remains NOT_RUN.
+
+## Per-pad electrical calibration
+
+Configure mixed pad supplies, drive and pull resistances, clamp settings and Schmitt input thresholds. See [per-pad calibration](spec/pad_calibration.md).

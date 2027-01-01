@@ -9,6 +9,31 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
   logic [N-1:0] sampled,contention;
   real leakage_a[N],injection_a[N],clamp_a[N];
   real knee_v=0.6,clamp_ohm=0;
+  typedef struct {
+    real supply_v, capacitance_pf;
+    real driver_a_ohm, driver_b_ohm;
+    real pull_up_ohm, pull_down_ohm;
+    real low, high, knee, clamp_resistance;
+    bit schmitt;
+  } pad_calibration_t;
+  pad_calibration_t pad_calibration[N];
+  bit [N-1:0] calibrated;
+
+  function automatic bit set_pad_calibration(
+      int index, real supply_v, capacitance_pf, driver_a_ohm, driver_b_ohm,
+      real pull_up_ohm, pull_down_ohm, low, high, knee, clamp_resistance,
+      bit schmitt=0);
+    if (index<0 || index>=N || !(supply_v>0 && capacitance_pf>0 &&
+        driver_a_ohm>0 && driver_b_ohm>0 && pull_up_ohm>0 && pull_down_ohm>0 &&
+        low>=0 && high>low && high<=1 && knee>=0 && clamp_resistance>=0))
+      return 0;
+    pad_calibration[index]='{supply_v,capacitance_pf,driver_a_ohm,driver_b_ohm,
+                            pull_up_ohm,pull_down_ohm,low,high,knee,
+                            clamp_resistance,schmitt};
+    calibrated[index]=1;
+    return 1;
+  endfunction
+
   function automatic bit load_pad(string filename);
     int fd,n;
     real supply,cap,a,b,p,lo,hi,k,r;
@@ -38,53 +63,58 @@ interface gpio_analog_if #(parameter int N=32)(input logic ref_clk,
     dt=$realtime-previous; previous=$realtime;
     if(ra<=0 || rb<=0 || rpull<=0 || cap_pf<=0 || vdd<=0) $fatal(1,"Invalid pad model");
     for(int i=0;i<N;i++) begin
-      ga=ea[i]?1.0/ra:0.0; gb=eb[i]?1.0/rb:0.0;
-      gu=pu[i]?1.0/rpull:0.0; gd=pd[i]?1.0/rpull:0.0;
+      pad_calibration_t pad;
+      if (calibrated[i]) pad=pad_calibration[i];
+      else pad='{vdd,cap_pf,ra,rb,rpull,rpull,low_ratio,high_ratio,knee_v,clamp_ohm,1'b0};
+      ga=ea[i]?1.0/pad.driver_a_ohm:0.0; gb=eb[i]?1.0/pad.driver_b_ohm:0.0;
+      gu=pu[i]?1.0/pad.pull_up_ohm:0.0; gd=pd[i]?1.0/pad.pull_down_ohm:0.0;
       total=ga+gb+gu+gd;
       contention[i]=enable_a[i] && enable_b[i] && drive_a[i]!=drive_b[i];
       begin
         real current,remaining,g,bias,limit_v,after_v,span;
         current=(use_previous?held_inj[i]-held_leak[i]:injection_a[i]-leakage_a[i])
-               +vdd*(ga*a[i]+gb*b[i]+gu);
+               +pad.supply_v*(ga*a[i]+gb*b[i]+gu);
         held_inj[i]=injection_a[i]; held_leak[i]=leakage_a[i];
         remaining=dt;
         // With constant sources a monotone trajectory crosses at most two knees.
         repeat(3) if(remaining>0) begin
           g=total; bias=current; limit_v=0;
-          if(clamp_ohm>0) begin
-            if(voltage[i]>vdd+knee_v || (voltage[i]==vdd+knee_v && current>g*voltage[i]))
-              limit_v=vdd+knee_v;
-            else if(voltage[i]<-knee_v || (voltage[i]==-knee_v && current<g*voltage[i]))
-              limit_v=-knee_v;
-            if(voltage[i]>vdd+knee_v || voltage[i]<-knee_v ||
-               (voltage[i]==vdd+knee_v && current>g*voltage[i]) ||
-               (voltage[i]==-knee_v && current<g*voltage[i])) begin
-              g+=1.0/clamp_ohm; bias+=limit_v/clamp_ohm;
+          if(pad.clamp_resistance>0) begin
+            if(voltage[i]>pad.supply_v+pad.knee || (voltage[i]==pad.supply_v+pad.knee && current>g*voltage[i]))
+              limit_v=pad.supply_v+pad.knee;
+            else if(voltage[i]<-pad.knee || (voltage[i]==-pad.knee && current<g*voltage[i]))
+              limit_v=-pad.knee;
+            if(voltage[i]>pad.supply_v+pad.knee || voltage[i]<-pad.knee ||
+               (voltage[i]==pad.supply_v+pad.knee && current>g*voltage[i]) ||
+               (voltage[i]==-pad.knee && current<g*voltage[i])) begin
+              g+=1.0/pad.clamp_resistance; bias+=limit_v/pad.clamp_resistance;
             end
           end
           if(g>0) begin
             steady=bias/g;
-            after_v=steady+(voltage[i]-steady)*$exp(-1000.0*remaining*g/cap_pf);
-          end else after_v=voltage[i]+1000.0*remaining*bias/cap_pf;
+            after_v=steady+(voltage[i]-steady)*$exp(-1000.0*remaining*g/pad.capacitance_pf);
+          end else after_v=voltage[i]+1000.0*remaining*bias/pad.capacitance_pf;
           span=remaining;
-          if(clamp_ohm>0) for(int j=0;j<2;j++) begin
+          if(pad.clamp_resistance>0) for(int j=0;j<2;j++) begin
             real boundary,cross_ns;
-            boundary=j?vdd+knee_v:-knee_v;
+            boundary=j?pad.supply_v+pad.knee:-pad.knee;
             if((after_v-boundary)*(voltage[i]-boundary)<0) begin
-              if(g>0) cross_ns=-$ln((boundary-steady)/(voltage[i]-steady))*cap_pf/(1000.0*g);
-              else cross_ns=(boundary-voltage[i])*cap_pf/(1000.0*bias);
+              if(g>0) cross_ns=-$ln((boundary-steady)/(voltage[i]-steady))*pad.capacitance_pf/(1000.0*g);
+              else cross_ns=(boundary-voltage[i])*pad.capacitance_pf/(1000.0*bias);
               if(cross_ns<span) begin span=cross_ns; limit_v=boundary; end
             end
           end
           voltage[i]=span<remaining?limit_v:after_v; remaining-=span;
         end
         clamp_a[i]=0;
-        if(clamp_ohm>0 && voltage[i]>vdd+knee_v) clamp_a[i]=(voltage[i]-vdd-knee_v)/clamp_ohm;
-        if(clamp_ohm>0 && voltage[i]<-knee_v) clamp_a[i]=(voltage[i]+knee_v)/clamp_ohm;
+        if(pad.clamp_resistance>0 && voltage[i]>pad.supply_v+pad.knee) clamp_a[i]=(voltage[i]-pad.supply_v-pad.knee)/pad.clamp_resistance;
+        if(pad.clamp_resistance>0 && voltage[i]<-pad.knee) clamp_a[i]=(voltage[i]+pad.knee)/pad.clamp_resistance;
       end
-      current_a[i]=enable_a[i]?(vdd*drive_a[i]-voltage[i])/ra:0;
-      current_b[i]=enable_b[i]?(vdd*drive_b[i]-voltage[i])/rb:0;
-      sampled[i]=voltage[i]<low_ratio*vdd?1'b0:(voltage[i]>high_ratio*vdd?1'b1:1'bx);
+      current_a[i]=enable_a[i]?(pad.supply_v*drive_a[i]-voltage[i])/pad.driver_a_ohm:0;
+      current_b[i]=enable_b[i]?(pad.supply_v*drive_b[i]-voltage[i])/pad.driver_b_ohm:0;
+      if (voltage[i]<pad.low*pad.supply_v) sampled[i]=1'b0;
+      else if (voltage[i]>pad.high*pad.supply_v) sampled[i]=1'b1;
+      else if (!pad.schmitt) sampled[i]=1'bx;
     end
     held_a=drive_a; held_b=drive_b; held_ea=enable_a; held_eb=enable_b;
     held_up=pull_high; held_down=pull_low; have_sample=1;
