@@ -120,3 +120,7 @@ See [Qualify multiple independent coherent GPIO groups during continuous capture
 ## GPIO edge coincidence window
 
 See [Bound the age of accumulated GPIO edges before event capture](spec/edge_history.md). Runtime qualification remains NOT_RUN.
+
+## Mixing groups and independent pins
+
+See [Mixing GPIO groups and independent pins](spec/coherent_groups.md#mixing-groups-and-independent-pins). Runtime qualification remains NOT_RUN.

@@ -7,15 +7,20 @@ package gpio_filter_pkg;
     bit [N-1:0] rose,fell,unknown_seen,qualified;
     function new(input logic [N-1:0] initial_value);
       accepted=initial_value; candidate=initial_value;
-      foreach(streak[k]) unknown_seen[k]=$isunknown(initial_value[k]);
+      vector_streak=0;
+      foreach(streak[k]) begin
+        streak[k]=0;
+        unknown_seen[k]=$isunknown(initial_value[k]);
+      end
     endfunction
     int unsigned vector_streak;
     typedef pin_filter #(N) self_t;
     self_t group_filters[$];
-    bit [N-1:0] group_masks[$];
+    bit [N-1:0] group_masks[$],independent_mask;
 
-    function void configure_groups(input bit [N-1:0] masks[$]);
+    function void configure_groups(input bit [N-1:0] masks[$],input bit [N-1:0] standalone='0);
       group_masks=masks;
+      independent_mask=standalone;
       group_filters.delete();
       foreach(masks[i]) begin
         self_t child;
@@ -26,13 +31,13 @@ package gpio_filter_pkg;
     endfunction
 
     function void sample_groups(input logic [N-1:0] raw,input int unsigned fallback);
-      accepted=raw; rose=0; fell=0; qualified=0;
+      sample_selected(raw,fallback,independent_mask);
       foreach(group_filters[i]) begin
         self_t child;
         bit [N-1:0] mask;
         child=group_filters[i]; mask=group_masks[i];
         child.sample_vector(raw,fallback,mask);
-        accepted=(accepted & ~mask) | (child.accepted & mask);
+        foreach(streak[k]) if(mask[k]) accepted[k]=child.accepted[k];
         rose|=child.rose;
         fell|=child.fell;
         qualified|=child.qualified;
@@ -66,9 +71,15 @@ package gpio_filter_pkg;
       end
     endfunction
     function void sample(input logic [N-1:0] raw,input int unsigned fallback);
+      sample_selected(raw,fallback,'1);
+    endfunction
+
+    function void sample_selected(input logic [N-1:0] raw,input int unsigned fallback,
+                                  input bit [N-1:0] selected);
       rose=0; fell=0; qualified=0;
       foreach(streak[k]) begin
         int unsigned limit;
+        if(!selected[k]) begin accepted[k]=raw[k]; continue; end
         if($isunknown(raw[k])) begin
           accepted[k]=raw[k]; unknown_seen[k]=1; streak[k]=0;
           continue;

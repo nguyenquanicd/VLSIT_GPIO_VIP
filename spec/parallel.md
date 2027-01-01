@@ -4,7 +4,7 @@ Set continuous_capture before serve. Select filtering and scheduling independent
 
 | Option | Zero | One |
 | --- | --- | --- |
-| independent_pins | Qualify a group together | Qualify each pin separately |
+| independent_pins | Qualify configured vectors together | Qualify pins outside explicit coherent groups separately |
 | parallel_replies | Serve one event at a time in capture order | Overlap pulses on independent pad groups |
 
 ## Group qualification
@@ -64,3 +64,7 @@ See [Qualify multiple independent coherent GPIO groups during continuous capture
 ## GPIO edge coincidence window
 
 See [Bound the age of accumulated GPIO edges before event capture](edge_history.md). Runtime qualification remains NOT_RUN.
+
+## Mixing groups and independent pins
+
+See [Mixing GPIO groups and independent pins](coherent_groups.md#mixing-groups-and-independent-pins). Runtime qualification remains NOT_RUN.
